@@ -1,4 +1,4 @@
-import { CustomArgType, commandSyntaxError, contentLog } from "@notbeer-api";
+import { CustomArgType, commandSyntaxError } from "@notbeer-api";
 import { Token } from "./extern/tokenizr.js";
 import { tokenize, throwTokenError, mergeTokens, AstNode, processOps } from "./block_parsing.js";
 
@@ -20,15 +20,14 @@ export class Expression implements CustomArgType {
     private stringObj = "";
 
     constructor(expr = "") {
-        if (expr) {
-            const obj = Expression.parseArgs([expr]).result;
-            this.stringObj = obj.stringObj;
-        }
+        if (!expr) return;
+        const obj = Expression.parseArgs([expr]).result;
+        this.stringObj = obj.stringObj;
     }
 
-    compile(variables = ["x", "y", "z"]) {
-        contentLog.debug(this.root.compile());
-        return new Function(...variables, "return " + this.root.compile());
+    compile() {
+        const expr = this.root;
+        return (args?: Record<string, number>) => expr.evaluate({ ...args });
     }
 
     clone() {
@@ -71,6 +70,7 @@ export class Expression implements CustomArgType {
                 } else if (token.type == "number") {
                     out.push(new NumberExpression(token));
                 } else if (token.type == "id") {
+                    const id = token.value;
                     if (tokens.peek().value === "(") {
                         tokens.next();
                         const args = [];
@@ -80,9 +80,10 @@ export class Expression implements CustomArgType {
                         }
                         token = t;
 
-                        const func = new FunctionExpression(nodeToken(), token.value);
-                        func.nodes = args;
+                        const func = new FunctionExpression(nodeToken(), token.value, args);
                         out.push(func);
+                    } else if (id in NumberExpression.constants) {
+                        out.push(new NumberExpression(token));
                     } else {
                         out.push(new VariableExpression(token));
                     }
@@ -145,7 +146,6 @@ export class Expression implements CustomArgType {
         let out: ExpressionNode;
         try {
             out = processTokens();
-            out.postProcess();
         } catch (error) {
             if (error.pos != undefined) {
                 const err: commandSyntaxError = {
@@ -169,31 +169,38 @@ export class Expression implements CustomArgType {
 }
 
 abstract class ExpressionNode implements AstNode {
-    public nodes: ExpressionNode[] = [];
+    readonly nodes: ExpressionNode[] = [];
     abstract readonly prec: number;
     abstract readonly opCount: number;
 
-    constructor(public readonly token: Token) {}
+    constructor(
+        public readonly token: Token,
+        children: ExpressionNode[] = []
+    ) {
+        this.nodes = children;
+    }
 
-    abstract compile(): string;
-
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    postProcess() {}
+    abstract evaluate(context: Record<string, number>): number;
 }
 
 class NumberExpression extends ExpressionNode {
+    static readonly constants = {
+        e: Math.E,
+        pi: Math.PI,
+    };
+
     readonly prec = -1;
     readonly opCount = 0;
 
-    public value: number;
+    readonly value: number;
 
     constructor(token: Token) {
         super(token);
-        this.value = token.value;
+        this.value = NumberExpression.constants[token.value] ?? token.value;
     }
 
-    compile(): string {
-        return this.value.toString();
+    evaluate(): number {
+        return this.value;
     }
 }
 
@@ -201,70 +208,63 @@ class VariableExpression extends ExpressionNode {
     readonly prec = -1;
     readonly opCount = 0;
 
-    public id: string;
+    readonly id: string;
 
     constructor(token: Token) {
         super(token);
         this.id = token.value;
     }
 
-    compile(): string {
-        return this.id;
-    }
-
-    postProcess(): void {
-        if (this.id.toLowerCase() == "pi") {
-            this.id = Math.PI.toString();
-        } else if (this.id.toLowerCase() == "e") {
-            this.id = Math.E.toString();
-        }
+    evaluate(context: Record<string, number>): number {
+        return context[this.id] ?? 0;
     }
 }
 
 class FunctionExpression extends ExpressionNode {
+    static readonly functions: { [key: string]: (...args: number[]) => number } = {
+        abs: Math.abs,
+        acos: Math.acos,
+        asin: Math.asin,
+        atan: Math.atan,
+        atan2: Math.atan2,
+        cbrt: Math.cbrt,
+        ceil: Math.ceil,
+        cos: Math.cos,
+        cosh: Math.cosh,
+        exp: Math.exp,
+        floor: Math.floor,
+        log: Math.log,
+        ln: Math.log,
+        max: Math.max,
+        min: Math.min,
+        round: Math.round,
+        sin: Math.sin,
+        sinh: Math.sinh,
+        sqrt: Math.sqrt,
+        tan: Math.tan,
+        tanh: Math.tanh,
+    };
+
     readonly prec = -1;
     readonly opCount = 0;
 
-    public id: string;
+    readonly func: (...args: number[]) => number;
 
-    constructor(token: Token, name: string) {
-        super(token);
-        this.id = name;
+    constructor(token: Token, name: string, args: ExpressionNode[]) {
+        super(token, args);
+        const func = FunctionExpression.functions[name];
+        if (!func) throw new Error(`Unknown function: ${name}`);
+        this.func = func;
     }
 
-    compile(): string {
-        let js = this.id + "(";
-        let addComma = false;
-        for (const node of this.nodes) {
-            js += (addComma ? "," : "") + node.compile();
-            addComma = true;
-        }
-        return js + ")";
-    }
-
-    postProcess(): void {
-        // TODO: Implement log10, rint, and other non Math functions
-        if (this.id == "ln") {
-            this.id = "log";
-        }
-        if (["abs", "acos", "asin", "atan2", "atan", "cbrt", "ceil", "cos", "cosh", "exp", "floor", "log", "max", "min", "round", "sin", "sinh", "sqrt", "tan", "tanh"].includes(this.id)) {
-            this.id = "Math." + this.id;
-        }
-
-        for (const node of this.nodes) {
-            node.postProcess();
-        }
+    evaluate(context: Record<string, number>): number {
+        const args = this.nodes.map((node) => node.evaluate(context));
+        return this.func(...args);
     }
 }
 
 class BinaryOperator extends ExpressionNode {
-    readonly prec: number;
-    readonly opCount = 2;
-    readonly rightAssoc: boolean;
-
-    readonly opType: string;
-
-    readonly ops: { [key: string]: number } = {
+    static readonly operatorPrecedence: { [key: string]: number } = {
         "=": 1,
         "+=": 1,
         "-=": 1,
@@ -291,28 +291,74 @@ class BinaryOperator extends ExpressionNode {
         "^": 8,
     };
 
+    readonly prec: number;
+    readonly opCount = 2;
+    readonly rightAssoc: boolean;
+
+    readonly operatorType: string;
+
+    private readonly func: (left: number, right: number) => number;
+    private readonly assignsResult: boolean;
+
     constructor(token: Token) {
         super(token);
-        this.opType = token.value;
-        this.prec = this.ops[token.value as string];
-        this.rightAssoc = ["=", "+=", "-=", "*=", "/=", "%=", "^=", "^"].includes(token.value);
+        this.operatorType = token.value;
+        this.prec = BinaryOperator.operatorPrecedence[this.operatorType];
+        this.rightAssoc = ["=", "+=", "-=", "*=", "/=", "%=", "^=", "^"].includes(this.operatorType);
+        this.assignsResult = ["=", "+=", "-=", "*=", "/=", "%=", "^="].includes(this.operatorType);
+        this.func = this.getFunction(this.assignsResult ? this.operatorType.slice(0, 1) : this.operatorType);
     }
 
-    postProcess(): void {
-        for (const node of this.nodes) {
-            node.postProcess();
+    evaluate(context: Record<string, number>): number {
+        const left = this.nodes[0].evaluate(context);
+        const right = this.nodes[1].evaluate(context);
+
+        const result = this.func(left, right);
+        if (this.assignsResult && this.nodes[0] instanceof VariableExpression) {
+            const leftVarName = this.nodes[0].id;
+            context[leftVarName] = result;
         }
+        return result;
     }
 
-    compile(): string {
-        if (this.opType.startsWith("^")) {
-            const expr = `Math.pow(${this.nodes[0].compile()},${this.nodes[1].compile()})`;
-            if (this.opType.endsWith("=")) {
-                return this.nodes[0].compile() + "=" + expr;
-            }
-            return expr;
-        } else {
-            return `(${this.nodes[0].compile()}${this.opType}${this.nodes[1].compile()})`;
+    private getFunction(operator: string): (left: number, right: number) => number {
+        switch (operator) {
+            case "^":
+                return (left, right) => Math.pow(left, right);
+            case "+":
+                return (left, right) => left + right;
+            case "-":
+                return (left, right) => left - right;
+            case "*":
+                return (left, right) => left * right;
+            case "/":
+                return (left, right) => left / right;
+            case "%":
+                return (left, right) => left % right;
+            case "==":
+                return (left, right) => Number(left == right);
+            case "!=":
+                return (left, right) => Number(left != right);
+            case "~=":
+                return (left, right) => Number(Math.abs(left - right) < 0.0001);
+            case "<":
+                return (left, right) => Number(left < right);
+            case "<=":
+                return (left, right) => Number(left <= right);
+            case ">":
+                return (left, right) => Number(left > right);
+            case ">=":
+                return (left, right) => Number(left >= right);
+            case "<<":
+                return (left, right) => left << right;
+            case ">>":
+                return (left, right) => left >> right;
+            case "&&":
+                return (left, right) => Number(left && right);
+            case "||":
+                return (left, right) => Number(left || right);
+            default:
+                throw new Error(`Unknown operator: ${operator}`);
         }
     }
 }
