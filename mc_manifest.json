@@ -26,9 +26,6 @@
 			"entry": "scripts/index.js"
 		}
 	],
-	"bp_capabilities": [
-		"script_eval"
-	],
 	"rp_modules": [
 		{
 			"type": "resources",

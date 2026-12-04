@@ -14,7 +14,7 @@ registerCommand(registerInformation, function (session, builder, args) {
     const expr = args.get("expr") as Expression;
     const exprString = expr.toJSON();
     try {
-        return `${exprString} = ${expr.compile([])()}`;
+        return `${exprString} = ${expr.compile()()}`;
     } catch (error) {
         throw RawText.translate("commands.wedit:calc.invalid").with(exprString);
     }

@@ -52,5 +52,5 @@ export interface registerInformation {
     aliases?: Array<string>;
 }
 export interface storedRegisterInformation extends registerInformation {
-    callback: (player: Player, msg: string, args: Map<string, any>) => Thread<any[]>;
+    callback: (player: Player, msg: string, args: Map<string, any>) => Thread;
 }
