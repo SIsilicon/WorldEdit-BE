@@ -6,7 +6,7 @@ import { printLocation } from "../../util.js";
 import { RawText } from "@notbeer-api";
 import { CommandInfo } from "@notbeer-api";
 
-const debugToggleArgs = [{ flag: "d" }, { subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }];
+const debugToggleArgs = [{ flag: "d" }, { subName: "info" }, { subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }];
 
 function debugInfo(session: PlayerSession) {
     const selection = session.selection;
@@ -16,8 +16,8 @@ function debugInfo(session: PlayerSession) {
     const lines = [
         `§8[Debug] §7Session info: ${session.player.name}`,
         `Dimension: ${session.player.dimension.id}`,
-        `Debug chat: ${session.debugChat ? "on" : "off"} | Selection info: ${session.debugSelectionInfo ? "on" : "off"}`,
-        `Debug defaults: chat ${session.getDebugDefault("chat") ? "on" : "off"} | Selection info ${session.getDebugDefault("sel_info") ? "on" : "off"}`,
+        `Debug chat: ${session.debugChat ? "on" : "off"}`,
+        `Debug chat default: ${session.getDebugDefault() ? "on" : "off"}`,
         `Performance mode: ${session.performanceMode ? "on" : "off"}`,
         `Selection: ${selection.mode} | Outlines: ${selection.visible} | Complete: ${!!range}`,
     ];
@@ -35,10 +35,9 @@ function debugInfo(session: PlayerSession) {
         `Continuous strokes: ${session.continuousStrokes} | Include air: ${session.includeAir} | Include entities: ${session.includeEntities}`,
         `Clipboard: ${session.clipboard ? `${printLocation(session.clipboard.getSize())} size, ${session.clipboard.getVolume()} blocks` : "empty"}`
     );
-    const bounds = session.clipboardBounds;
-    if (bounds) lines.push(`Copied from: ${printLocation(bounds.min)} -> ${printLocation(bounds.max)} (${bounds.dimensionId})`);
     if (session.clipboard) {
         const transform = session.clipboardTransform;
+        if (transform.originalLoc) lines.push(`Clipboard original location: ${printLocation(transform.originalLoc)} (${transform.originalDim ?? "unknown"})`);
         lines.push(`Clipboard rotation: ${printLocation(transform.rotation)} | Scale: ${printLocation(transform.scale)} | Offset: ${printLocation(transform.offset)}`);
     }
     return RawText.text(lines.join("\n"));
@@ -50,10 +49,7 @@ const registerInformation: CommandInfo = {
     usage: [
         { subName: "version" },
         { subName: "perf" },
-        {
-            subName: "debug",
-            args: [{ subName: "info" }, { subName: "chat", args: debugToggleArgs }, { subName: "sel_info", args: debugToggleArgs }, { subName: "_status", args: [] }],
-        },
+        { subName: "debug", args: debugToggleArgs },
         { subName: "app" },
     ],
     aliases: ["we"],
@@ -66,23 +62,14 @@ registerCommand(registerInformation, function (session, builder, args) {
         session.performanceMode = !session.performanceMode;
         return RawText.translate(`commands.wedit:worldedit.perf.${session.performanceMode ? "enabled" : "disabled"}`);
     } else if (args.has("debug")) {
-        if (args.has("info")) return debugInfo(session);
-        if (args.has("chat")) {
-            session.debugChat = args.has("on") || (!args.has("off") && !session.debugChat);
-            if (args.has("d")) session.setDebugDefault("chat", session.debugChat);
-            return RawText.translate(`commands.wedit:worldedit.debug.${session.debugChat ? "enabled" : "disabled"}`).append("text", args.has("d") ? " (Chat, saved as default)" : " (Chat)");
-        } else if (args.has("sel_info")) {
-            session.debugSelectionInfo = args.has("on") || (!args.has("off") && !session.debugSelectionInfo);
-            if (args.has("d")) session.setDebugDefault("sel_info", session.debugSelectionInfo);
-            return RawText.translate(`commands.wedit:worldedit.debug.${session.debugSelectionInfo ? "enabled" : "disabled"}`).append(
-                "text",
-                args.has("d") ? " (Selection info, saved as default)" : " (Selection info)"
-            );
+        if (args.has("info")) {
+            if (args.has("d")) throw RawText.translate("commands.generic.wedit:invalidFlag").with("d");
+            return debugInfo(session);
         }
-        return RawText.text(
-            `Debug chat: ${session.debugChat ? "on" : "off"} | Selection info: ${session.debugSelectionInfo ? "on" : "off"}\n` +
-                "Use ;we debug chat [on/off] [-d], ;we debug sel_info [on/off] [-d], or ;we debug info."
-        );
+        session.debugChat = args.has("on") || (!args.has("off") && !session.debugChat);
+        if (args.has("d")) session.setDebugDefault(session.debugChat);
+        const result = RawText.translate(`commands.wedit:worldedit.debug.${session.debugChat ? "enabled" : "disabled"}`);
+        return args.has("d") ? result.append("text", " (Saved as default)") : result;
     } else if (args.has("app")) {
         return RawText.text("https://github.com/8Crafter-Studios/Bedrock-World-Editor");
     }

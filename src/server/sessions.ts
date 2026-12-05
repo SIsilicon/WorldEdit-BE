@@ -1,5 +1,5 @@
 import { Player, system, Vector3 } from "@minecraft/server";
-import { Server, Vector, VectorSet, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
+import { Server, Vector, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
 import { Tools } from "./tools/tool_manager.js";
 import { createHistoryBufferForSession, History } from "@modules/history.js";
 import { Mask } from "@modules/mask.js";
@@ -94,11 +94,6 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     public debugChat = config.defaultDebugChat;
 
     /**
-     * Whether additional selection and clipboard particles are shown.
-     */
-    public debugSelectionInfo = config.defaultSelectionInfo;
-
-    /**
      * The amount of blocks that can be changed in one operation.
      */
     public changeLimit = config.defaultChangeLimit == -1 ? Infinity : config.defaultChangeLimit;
@@ -134,7 +129,6 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     private readonly lazyLoftDraw = everyCall(9);
 
     private clipboardBuffer?: RegionBuffer;
-    private copiedRegion?: { min: Vector; max: Vector; dimensionId: string; origin: Vector };
     private placementMode: "player" | "selection" = "player";
 
     constructor(player: Player) {
@@ -146,8 +140,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history = createHistoryBufferForSession(this);
 
         this.selection.visible = config.drawOutlines;
-        this.debugChat = this.getDebugDefault("chat");
-        this.debugSelectionInfo = this.getDebugDefault("sel_info");
+        this.debugChat = this.getDebugDefault();
 
         if (!this.getTools().length) {
             this.bindTool("selection_wand", config.wandItem);
@@ -167,20 +160,18 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     /**
      * Returns the saved player preference, falling back to the world config.
      */
-    public getDebugDefault(category: "chat" | "sel_info") {
-        const prefix = `wedit:debugDefault_${category}_`;
-        if (this.player.hasTag(`${prefix}off`)) return false;
-        if (this.player.hasTag(`${prefix}on`)) return true;
-        return category === "chat" ? config.defaultDebugChat : config.defaultSelectionInfo;
+    public getDebugDefault() {
+        if (this.player.hasTag("wedit:debugDefault_chat_off")) return false;
+        if (this.player.hasTag("wedit:debugDefault_chat_on")) return true;
+        return config.defaultDebugChat;
     }
 
     /**
      * Saves the default for future sessions, like ;sel -d.
      */
-    public setDebugDefault(category: "chat" | "sel_info", enabled: boolean) {
-        const prefix = `wedit:debugDefault_${category}_`;
-        this.player.removeTag(`${prefix}${enabled ? "off" : "on"}`);
-        this.player.addTag(`${prefix}${enabled ? "on" : "off"}`);
+    public setDebugDefault(enabled: boolean) {
+        this.player.removeTag(`wedit:debugDefault_chat_${enabled ? "off" : "on"}`);
+        this.player.addTag(`wedit:debugDefault_chat_${enabled ? "on" : "off"}`);
     }
 
     public set drawOutlines(val: boolean | "local") {
@@ -195,22 +186,6 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         if (this.clipboardBuffer === region) return;
         this.deleteRegion(this.clipboardBuffer);
         this.clipboardBuffer = region;
-        this.copiedRegion = undefined;
-    }
-
-    public setCopiedRegion(buffer: RegionBuffer, min: Vector, max: Vector, dimensionId: string, origin: Vector) {
-        if (this.clipboardBuffer !== buffer) return;
-        this.copiedRegion = {
-            min: min.clone(),
-            max: max.clone(),
-            dimensionId,
-            origin: origin.clone(),
-        };
-    }
-
-    public get clipboardBounds() {
-        const bounds = this.copiedRegion;
-        if (bounds) return { min: bounds.min.clone(), max: bounds.max.clone(), dimensionId: bounds.dimensionId };
     }
 
     public get clipboard() {
@@ -382,159 +357,16 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history.clear();
     }
 
-    private drawDebugCorners() {
-        const corners = new VectorSet();
-        this.selection.points.forEach((point, index) => {
-            const particle = index === 0 ? "wedit:debug_orange" : "wedit:debug_blue";
-            for (const x of [0, 1]) {
-                for (const y of [0, 1]) {
-                    for (const z of [0, 1]) {
-                        const corner = point.offset(x, y, z);
-                        if (corners.has(corner)) continue;
-                        corners.add(corner);
-                        try {
-                            this.player.spawnParticle(particle, corner);
-                        } catch {
-                            // A selection point may be outside the loaded chunks.
-                        }
-                    }
-                }
-            }
-        });
-        return corners;
-    }
-
-    private drawDebugLine(markers: VectorSet) {
-        // Mark the center of the entire selection.
-        if (!this.selection.isEmpty && this.selection.getShape()) {
-            const [min, max] = this.selection.getRange();
-            const center = min.lerp(max, 0.5).offset(0.5, 0.5, 0.5);
-
-            if (!markers.has(center)) {
-                try {
-                    this.player.spawnParticle("wedit:debug_red", center);
-                    markers.add(center);
-                } catch {
-                    // The center may be outside the loaded chunks.
-                }
-            }
-        }
-
-        const points = this.selection.points.filter((point) => point).map((point) => point.offset(0.5, 0.5, 0.5));
-        for (const point of points) {
-            if (markers.has(point)) continue;
-            try {
-                this.player.spawnParticle("wedit:debug_red", point);
-                markers.add(point);
-            } catch {
-                // The selection point may be outside the loaded chunks.
-            }
-        }
-        if (points.length < 2) return;
-
-        // Increase the spacing for long selections, while always drawing every segment endpoint.
-        const lengths = points.slice(1).map((point, index) => points[index].distanceTo(point));
-        const spacing = Math.max(0.5, lengths.reduce((total, length) => total + length, 0) / 255);
-        for (let index = 0; index < lengths.length; index++) {
-            const start = points[index];
-            const end = points[index + 1];
-            const steps = Math.ceil(lengths[index] / spacing);
-            // Red center markers already cover the segment endpoints.
-            for (let i = 1; i < steps; i++) {
-                const point = start.lerp(end, i / steps);
-                if (markers.has(point)) continue;
-                try {
-                    this.player.spawnParticle("wedit:debug_yellow", point);
-                } catch {
-                    // A point on the line may be outside the loaded chunks.
-                }
-            }
-        }
-    }
-
-    private drawDebugOrigin(origin: Vector, inset = 0) {
-        for (const x of [inset, 1 - inset]) {
-            for (const y of [inset, 1 - inset]) {
-                for (const z of [inset, 1 - inset]) {
-                    try {
-                        this.player.spawnParticle("wedit:debug_green", origin.offset(x, y, z));
-                    } catch {
-                        // The origin may be outside the loaded chunks.
-                    }
-                }
-            }
-        }
-    }
-
-    private drawPlacementOrigin() {
-        if (this.placementMode === "player") return;
-        const origin = this.selection.points[0];
-        if (!origin) return;
-        // Avoid drawing a second cube if the clipboard already marks this origin.
-        if (this.copiedRegion?.dimensionId === this.player.dimension.id && this.copiedRegion.origin.equals(origin)) return;
-        // Inset the live placement marker so it is distinguishable from pos1's corners.
-        this.drawDebugOrigin(origin, 0.15);
-    }
-
-    private drawClipboardBounds() {
-        const bounds = this.copiedRegion;
-        if (!bounds || bounds.dimensionId !== this.player.dimension.id) return;
-
-        this.drawDebugOrigin(bounds.origin);
-
-        const min = bounds.min;
-        const max = bounds.max.offset(1, 1, 1);
-        const size = Vector.sub(max, min);
-        const spacing = Math.max(0.75, (4 * (size.x + size.y + size.z)) / 192);
-        const particle = "wedit:debug_purple";
-        // Draw the eight corners once, then the interior of all twelve edges.
-        for (const x of [min.x, max.x]) {
-            for (const y of [min.y, max.y]) {
-                for (const z of [min.z, max.z]) {
-                    const corner = new Vector(x, y, z);
-                    try {
-                        this.player.spawnParticle(particle, corner);
-                    } catch {
-                        // The copied region may be outside the loaded chunks.
-                    }
-                    const ends = [] as Vector[];
-                    if (x === min.x) ends.push(new Vector(max.x, y, z));
-                    if (y === min.y) ends.push(new Vector(x, max.y, z));
-                    if (z === min.z) ends.push(new Vector(x, y, max.z));
-                    for (const end of ends) {
-                        const steps = Math.ceil(corner.distanceTo(end) / spacing);
-                        for (let i = 1; i < steps; i++) {
-                            try {
-                                this.player.spawnParticle(particle, corner.lerp(end, i / steps));
-                            } catch {
-                                // The copied region may be outside the loaded chunks.
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     onTick() {
-        const visible = this.selection.visible;
-        if (visible && this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, visible === "local"));
-        if (!visible && !this.debugSelectionInfo) return;
+        if (!this.selection.visible) return;
 
-        this.lazySelectionDraw(() => {
-            const corners = this.debugSelectionInfo ? this.drawDebugCorners() : undefined;
-            if (this.debugSelectionInfo) {
-                this.drawDebugLine(corners);
-                this.drawClipboardBounds();
-                this.drawPlacementOrigin();
-            }
-            if (!visible || this.selection.isEmpty) return;
-            const selectionShape = this.selection.getShape();
-            if (selectionShape) {
-                const [shape, loc] = selectionShape;
-                shape.draw(this.player, loc, visible === "local", corners);
-            }
-        });
+        // Draw Loft
+        if (this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, this.selection.visible === "local"));
+        // Draw Selection
+        if (!this.selection.isEmpty) {
+            const [shape, loc] = this.selection.getShape() ?? [undefined, undefined];
+            if (shape) this.lazySelectionDraw(() => shape.draw(this.player, loc, this.selection.visible === "local"));
+        }
     }
 }
 

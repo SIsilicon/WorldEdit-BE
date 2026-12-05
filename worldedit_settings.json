@@ -19,10 +19,6 @@
         "description": "Whether detailed debug chat is enabled by default for players without a saved preference.",
         "default": false
     },
-    "defaultSelectionInfo": {
-        "description": "Whether colored selection, clipboard and placement markers are enabled by default for players without a saved preference.",
-        "default": false
-    },
     "ticksToDeleteSession": {
         "description": "How long (in ticks) until a previously active builder's session gets deleted.\nThis includes their undo/redo history.",
         "default": 12000

@@ -25,10 +25,6 @@ export function* copy(session: PlayerSession, args: Map<string, any>, toClipboar
     assertCuboidSelection(session);
     const player = session.player;
     const [start, end] = session.selection.getRange();
-    const sourceMin = start.clone();
-    const sourceMax = end.clone();
-    const sourceDimensionId = player.dimension.id;
-    const sourceOrigin = session.getPlacementPosition().clone();
 
     const usingItem = args.get("_using_item");
     const includeEntities: boolean = usingItem ? session.includeEntities : args.has("e");
@@ -52,13 +48,12 @@ export function* copy(session: PlayerSession, args: Map<string, any>, toClipboar
 
     if (toClipboard) {
         session.clipboard = buffer;
-        session.setCopiedRegion(buffer, sourceMin, sourceMax, sourceDimensionId, sourceOrigin);
         session.clipboardTransform = {
             rotation: Vector.ZERO,
             scale: Vector.ONE,
             originalLoc: start,
-            originalDim: sourceDimensionId,
-            offset: Vector.sub(start, sourceOrigin.offset(0.5, 0.5, 0.5)),
+            originalDim: player.dimension.id,
+            offset: Vector.sub(start, session.getPlacementPosition().add(0.5)),
         };
     }
 

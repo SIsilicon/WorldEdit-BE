@@ -86,37 +86,13 @@ export abstract class Shape {
         return ChunkStatus.DETAIL;
     }
 
-    public draw(player: Player, loc: Vector3, isLocal = false, debugCorners?: VectorSet) {
+    public draw(player: Player, loc: Vector3, isLocal = false) {
         try {
-            const otherViewers = isLocal ? [] : player.dimension.getPlayers().filter((viewer) => viewer.id !== player.id);
             for (const [id, pos] of (this.outlineCache = this.outlineCache ?? this.getOutline())) {
-                const point = pos.add(loc);
-                if (id !== "wedit:selection_draw") {
-                    try {
-                        (isLocal ? player : player.dimension).spawnParticle(id, point);
-                    } catch {
-                        /* pass */
-                    }
-                    continue;
-                }
-
-                const corner = point.round();
-                const marked = debugCorners && (debugCorners.has(point) || (debugCorners.has(corner) && point.distanceTo(corner) < 0.00001));
-                if (!marked) {
-                    try {
-                        player.spawnParticle(id, point);
-                    } catch {
-                        /* pass */
-                    }
-                }
-
-                // Shared outlines are gray for everyone except their owner.
-                for (const viewer of otherViewers) {
-                    try {
-                        viewer.spawnParticle("wedit:selection_other", point);
-                    } catch {
-                        /* pass */
-                    }
+                try {
+                    (isLocal ? player : player.dimension).spawnParticle(id, pos.add(loc));
+                } catch {
+                    /* pass */
                 }
             }
         } catch {

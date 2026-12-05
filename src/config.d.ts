@@ -25,10 +25,6 @@ declare const _default: {
      */
     defaultDebugChat: boolean;
     /**
-     * Whether colored selection, clipboard and placement markers are enabled by default for players without a saved preference.
-     */
-    defaultSelectionInfo: boolean;
-    /**
      * How long (in ticks) until a previously active builder's session gets deleted.
      * This includes their undo/redo history.
      */
