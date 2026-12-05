@@ -1,14 +1,15 @@
-import { CommandInfo, Server } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { Server } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import config from "config.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "kit",
     permission: "worldedit.kit",
     description: "commands.wedit:kit.description",
-};
+});
 
-registerCommand(registerInformation, function (session, builder) {
+export const kitCommand = registerCommand(registerInformation, function (session) {
+    const player = session.player;
     const items = [
         // HOTBAR ITEMS
         config.wandItem,
@@ -30,8 +31,8 @@ registerCommand(registerInformation, function (session, builder) {
     ];
 
     for (const item of items) {
-        if (Server.player.getItemCount(builder, item).length == 0) {
-            Server.runCommand(`give @s ${item}`, builder);
+        if (Server.player.getItemCount(player, item).length == 0) {
+            Server.runCommand(`give @s ${item}`, player);
         }
     }
     session.bindTool("selection_wand", config.wandItem);

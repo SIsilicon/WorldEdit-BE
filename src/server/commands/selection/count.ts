@@ -1,19 +1,19 @@
 import { assertSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { Mask } from "@modules/mask.js";
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "count",
     description: "commands.wedit:count.description",
     permission: "worldedit.analysis.count",
-    usage: [{ name: "mask", type: "Mask" }],
-};
+    usage: [{ name: "mask", type: Mask }],
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const countCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
-    const mask = (<Mask>args.get("mask")).withContext(session);
+    const mask = (<Mask>args.mask).withContext(session);
 
     const total = session.selection.getBlockCount();
     const count = yield* Jobs.run(session, 1, function* () {

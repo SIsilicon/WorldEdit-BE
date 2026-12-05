@@ -1,20 +1,20 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Mask } from "@modules/mask.js";
-import { CommandInfo, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "trim",
     description: "commands.wedit:trim.description",
     permission: "worldedit.selection.trim",
-    usage: [{ name: "mask", type: "Mask", default: new Mask("#existing") }],
-};
+    usage: [{ name: "mask", type: Mask, default: new Mask("#existing") }],
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const trimCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
-    const mask = (<Mask>args.get("mask")).withContext(session);
+    const mask = (<Mask>args.mask).withContext(session);
     const [min, max] = session.selection.getRange();
-    const dimension = builder.dimension;
+    const dimension = session.player.dimension;
 
     for (const axes of [
         ["x", "y", "z"],

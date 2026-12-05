@@ -1,9 +1,9 @@
-import { axis, CommandInfo, RawText, regionSize } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { axis, RawText, regionSize } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Pattern } from "@modules/pattern.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "gradient",
     permission: "worldedit.generation.gradient",
     description: "commands.wedit:gradient.description",
@@ -23,7 +23,7 @@ const registerInformation: CommandInfo = {
         },
         { subName: "list" },
     ],
-};
+});
 
 function truncateStringFromMiddle(str: string, length: number) {
     if (str.length <= length) return str;
@@ -33,14 +33,14 @@ function truncateStringFromMiddle(str: string, length: number) {
     return start + "..." + end;
 }
 
-registerCommand(registerInformation, function (session, builder, args) {
-    if (args.has("create")) {
+export const gradientCommand = registerCommand(registerInformation, function (session, args) {
+    if (args.create) {
         const patterns = [];
-        if (args.has("s")) {
+        if (args.s) {
             assertCuboidSelection(session);
             const [min, max] = session.selection.getRange();
             const size = regionSize(min, max);
-            const dim = builder.dimension;
+            const dim = session.player.dimension;
             let s: axis, t: axis, u: axis;
             if (size.x > size.y && size.x > size.z) ((s = "y"), (t = "z"), (u = "x"));
             else if (size.z > size.x && size.z > size.y) ((s = "x"), (t = "y"), (u = "z"));
@@ -56,19 +56,19 @@ registerCommand(registerInformation, function (session, builder, args) {
                 patterns.push(pattern);
             }
         } else {
-            patterns.push(...args.get("patterns"));
+            patterns.push(...args.patterns);
         }
 
-        session.createGradient(args.get("id"), args.get("f-fade") ?? 1.0, patterns);
-        return RawText.translate("commands.wedit:gradient.create").with(args.get("id"));
-    } else if (args.has("delete")) {
-        if (session.getGradientNames().includes(args.get("id"))) {
-            session.deleteGradient(args.get("id"));
-            return RawText.translate("commands.wedit:gradient.delete").with(args.get("id"));
+        session.createGradient(args.id, args.f ?? 1.0, patterns);
+        return RawText.translate("commands.wedit:gradient.create").with(args.id);
+    } else if (args.delete) {
+        if (session.getGradientNames().includes(args.id)) {
+            session.deleteGradient(args.id);
+            return RawText.translate("commands.wedit:gradient.delete").with(args.id);
         } else {
-            throw RawText.translate("commands.wedit:gradient.noExist").with(args.get("id"));
+            throw RawText.translate("commands.wedit:gradient.noExist").with(args.id);
         }
-    } else if (args.has("list")) {
+    } else if (args.list) {
         const gradients = session.getGradientNames();
         if (gradients.length)
             return gradients

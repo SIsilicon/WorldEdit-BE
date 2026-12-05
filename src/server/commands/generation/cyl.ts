@@ -1,19 +1,21 @@
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { CylinderShape } from "../../shapes/cylinder.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Cardinal } from "@modules/directions.js";
+import type { PlayerSession } from "server/sessions.js";
+import type { commandArguments } from "library/@types/classes/CommandBuilder.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "cyl",
     permission: "worldedit.generation.cylinder",
     description: "commands.wedit:cyl.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "h" },
         { flag: "r" },
-        { flag: "d", name: "direction", type: "Direction" },
+        { flag: "d", name: "direction", type: Cardinal },
         {
             subName: "_",
             args: [
@@ -30,21 +32,23 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const pattern: Pattern = args.get("pattern");
+export function* runCyl(session: PlayerSession, args: commandArguments<typeof registerInformation.usage>) {
+    const pattern: Pattern = args.pattern;
     let radii: [number, number];
-    const height: number = args.get("height");
-    const isHollow = args.has("h");
-    const isRaised = args.has("r");
+    const height: number = args.height;
+    const isHollow = args.h;
+    const isRaised = args.r;
 
-    if (args.has("_xz")) radii = [args.get("radiiX"), args.get("radiiZ")];
-    else radii = [args.get("radii"), args.get("radii")];
+    if (args._xz) radii = [args.radiiX, args.radiiZ];
+    else radii = [args.radii, args.radii];
 
     const loc = session.getPlacementPosition().offset(0, isRaised ? height / 2 : 0, 0);
 
-    const cylShape = new CylinderShape(height, ...(<[number, number]>radii), (<Cardinal>args.get("d-direction"))?.getDirection(builder));
+    const cylShape = new CylinderShape(height, ...(<[number, number]>radii), args.d?.getDirection(session.player));
     const count = yield* Jobs.run(session, 2, cylShape.generate(loc, pattern, null, session, { hollow: isHollow }));
     return RawText.translate("commands.wedit:blocks.created").with(`${count}`);
-});
+}
+
+export const cylCommand = registerCommand(registerInformation, runCyl);

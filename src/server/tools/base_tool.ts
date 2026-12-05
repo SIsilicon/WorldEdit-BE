@@ -81,7 +81,6 @@ export abstract class Tool {
 
         new Thread().start(
             function* (self: Tool, player: Player, session: PlayerSession, action: ToolAction, loc: Vector) {
-                session.usingItem = true;
                 try {
                     if (!Server.player.hasPermission(player, self.permission)) throw "worldedit.tool.noPerm";
 
@@ -96,8 +95,6 @@ export abstract class Tool {
                     }
                 } catch (e) {
                     onFail(e);
-                } finally {
-                    session.usingItem = false;
                 }
             },
             this,

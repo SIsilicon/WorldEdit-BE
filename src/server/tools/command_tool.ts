@@ -1,6 +1,5 @@
 import { CommandPermissionLevel, Player } from "@minecraft/server";
 import { Server } from "@notbeer-api";
-import { PlayerSession } from "server/sessions";
 import { Tool } from "./base_tool";
 import { Tools } from "./tool_manager";
 
@@ -21,14 +20,11 @@ class CommandTool extends Tool {
         }
     }
 
-    use(player: Player, session: PlayerSession) {
+    use(player: Player) {
         if (this.isCustom) {
             let firstSpace = this.command.indexOf(" ");
             if (firstSpace == -1) firstSpace = this.command.length;
-            const usingItem = session.usingItem;
-            session.usingItem = false;
             Server.command.callCommand(player, this.command.substring(0, firstSpace).trim(), this.command.substring(firstSpace).trim());
-            session.usingItem = usingItem;
         } else {
             if (player.commandPermissionLevel >= CommandPermissionLevel.GameDirectors) Server.queueCommand(this.command, player);
         }
