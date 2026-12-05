@@ -89,17 +89,14 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     public performanceMode = false;
 
     /**
-     * The level of debug information shown to this session.
+     * Whether detailed debug messages are shown in chat.
      */
-    public debugLevel: "off" | "normal" | "advanced" = "off";
+    public debugChat = config.defaultDebugChat;
 
-    public get debugMode() {
-        return this.debugLevel !== "off";
-    }
-
-    public get advancedDebugMode() {
-        return this.debugLevel === "advanced";
-    }
+    /**
+     * Whether additional selection and clipboard particles are shown.
+     */
+    public debugSelectionInfo = config.defaultSelectionInfo;
 
     /**
      * The amount of blocks that can be changed in one operation.
@@ -149,6 +146,8 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history = createHistoryBufferForSession(this);
 
         this.selection.visible = config.drawOutlines;
+        this.debugChat = this.getDebugDefault("chat");
+        this.debugSelectionInfo = this.getDebugDefault("sel_info");
 
         if (!this.getTools().length) {
             this.bindTool("selection_wand", config.wandItem);
@@ -163,6 +162,25 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
                 this.selection.mode = tag.split("_", 2)[1] as selectMode;
             }
         }
+    }
+
+    /**
+     * Returns the saved player preference, falling back to the world config.
+     */
+    public getDebugDefault(category: "chat" | "sel_info") {
+        const prefix = `wedit:debugDefault_${category}_`;
+        if (this.player.hasTag(`${prefix}off`)) return false;
+        if (this.player.hasTag(`${prefix}on`)) return true;
+        return category === "chat" ? config.defaultDebugChat : config.defaultSelectionInfo;
+    }
+
+    /**
+     * Saves the default for future sessions, like ;sel -d.
+     */
+    public setDebugDefault(category: "chat" | "sel_info", enabled: boolean) {
+        const prefix = `wedit:debugDefault_${category}_`;
+        this.player.removeTag(`${prefix}${enabled ? "off" : "on"}`);
+        this.player.addTag(`${prefix}${enabled ? "on" : "off"}`);
     }
 
     public set drawOutlines(val: boolean | "local") {
@@ -501,11 +519,11 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     onTick() {
         const visible = this.selection.visible;
         if (visible && this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, visible === "local"));
-        if (!visible && !this.debugMode) return;
+        if (!visible && !this.debugSelectionInfo) return;
 
         this.lazySelectionDraw(() => {
-            const corners = this.debugMode ? this.drawDebugCorners() : undefined;
-            if (this.advancedDebugMode) {
+            const corners = this.debugSelectionInfo ? this.drawDebugCorners() : undefined;
+            if (this.debugSelectionInfo) {
                 this.drawDebugLine(corners);
                 this.drawClipboardBounds();
                 this.drawPlacementOrigin();
@@ -548,8 +566,8 @@ export function hasSession(playerId: string) {
     return playerSessions.has(playerId);
 }
 
-export function getDebugSessions(advanced = false) {
-    return [...playerSessions.values()].filter((session) => (advanced ? session.advancedDebugMode : session.debugMode));
+export function getDebugSessions() {
+    return [...playerSessions.values()].filter((session) => session.debugChat);
 }
 
 // Delayed a tick so that it's processed before other listeners

@@ -224,7 +224,7 @@ class JobHandler {
     }
 
     private debugJob(jobId: JobContext, job: job, message: string, translation?: string) {
-        const observers = getDebugSessions(true);
+        const observers = getDebugSessions();
         if (!observers.length) return;
 
         const text = RawText.text(`§8[Debug] §7Job ${jobId} (${job.player.name}): ${message}`);

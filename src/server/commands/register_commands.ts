@@ -54,7 +54,7 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
             function* (msg, player, args) {
                 const session = getSession(player);
                 const timer = new Timer();
-                const captureStats = getDebugSessions(true).length > 0;
+                const captureStats = getDebugSessions().length > 0;
                 const initialSelection = captureStats ? selectionSummary(session) : undefined;
                 const dimension = player.dimension.id;
                 if (captureStats) Jobs.startDebugStats(thread);
@@ -78,14 +78,9 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                     contentLog.log(timeMessage);
 
                     const debugSessions = getDebugSessions();
-                    debugLog(
-                        debugSessions.filter((observer) => !observer.advancedDebugMode),
-                        timeMessage
-                    );
-                    const advancedSessions = debugSessions.filter((observer) => observer.advancedDebugMode);
-                    debugLog(advancedSessions, `Command '${msg}' for '${player.name}': ${timeMessage}`);
+                    debugLog(debugSessions, `Command '${msg}' for '${player.name}': ${timeMessage}`);
                     const stats = Jobs.takeDebugStats(thread);
-                    if (advancedSessions.length) {
+                    if (debugSessions.length) {
                         const lines = [
                             `Operation summary: '${msg}' (${player.name})`,
                             `Dimension: ${dimension} | Status: success | Time: ${time}ms`,
@@ -98,12 +93,12 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                                 `Jobs: ${stats.jobs} | Steps: ${stats.steps} | Failed/cancelled jobs: ${stats.failedJobs}`,
                                 `Block-load calls: ${stats.blockLoadCalls} | Area-load calls: ${stats.areaLoadCalls} | Ticking-area requests: ${stats.tickingAreaRequests}`
                             );
-                        debugLog(advancedSessions, lines.join("\n"));
+                        debugLog(debugSessions, lines.join("\n"));
                     }
-                    if (result && advancedSessions.length) {
+                    if (result && debugSessions.length) {
                         // Copy the raw message without mutating the normal command result.
                         const raw = typeof result === "string" ? { rawtext: [{ translate: result }] } : JSON.parse(JSON.stringify(result));
-                        for (const observer of advancedSessions) {
+                        for (const observer of debugSessions) {
                             print({ rawtext: [{ text: `§8[Debug] §7Result of '${msg}' for '${player.name}': ` }, ...raw.rawtext] }, observer.player, false);
                         }
                     }
@@ -113,7 +108,7 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                     const errMsg = e.message ? RawText.text(`${e.name}: `).append("translate", e.message) : e;
                     contentLog.error(`Command '${msg}' failed for '${player.name}' with msg: ${errMsg}`);
                     Jobs.takeDebugStats(thread);
-                    debugLog(getDebugSessions(true), `Command '${msg}' failed for '${player.name}' after ${timer.end()}ms`);
+                    debugLog(getDebugSessions(), `Command '${msg}' failed for '${player.name}' after ${timer.end()}ms`);
                     printerr(errMsg, player, toActionBar);
 
                     if (e instanceof UnloadedChunksError) {

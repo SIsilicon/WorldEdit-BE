@@ -12,7 +12,8 @@ function generateScript(settings, version, isServer) {
     result += "export default {\n";
     for (const [name, data] of Object.entries(settings)) {
         if (isServer) {
-            result += `    ${name}: variables.get("${name}") || ${valueToString(data.default)},\n`;
+            const fallback = typeof data.default === "boolean" ? "??" : "||";
+            result += `    ${name}: variables.get("${name}") ${fallback} ${valueToString(data.default)},\n`;
         } else {
             result += "    /**\n";
             for (const line of data.description.split(/\r?\n/)) result += `     * ${line}\n`;

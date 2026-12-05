@@ -6,7 +6,7 @@ import { printLocation } from "../../util.js";
 import { RawText } from "@notbeer-api";
 import { CommandInfo } from "@notbeer-api";
 
-const debugToggleArgs = [{ subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }];
+const debugToggleArgs = [{ flag: "d" }, { subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }];
 
 function debugInfo(session: PlayerSession) {
     const selection = session.selection;
@@ -16,8 +16,10 @@ function debugInfo(session: PlayerSession) {
     const lines = [
         `§8[Debug] §7Session info: ${session.player.name}`,
         `Dimension: ${session.player.dimension.id}`,
-        `Debug: ${session.debugLevel} | Performance mode: ${session.performanceMode ? "on" : "off"}`,
-        `Selection: ${selection.mode} | Outlines: ${selection.visible} | Complete: ${!selection.isEmpty}`,
+        `Debug chat: ${session.debugChat ? "on" : "off"} | Selection info: ${session.debugSelectionInfo ? "on" : "off"}`,
+        `Debug defaults: chat ${session.getDebugDefault("chat") ? "on" : "off"} | Selection info ${session.getDebugDefault("sel_info") ? "on" : "off"}`,
+        `Performance mode: ${session.performanceMode ? "on" : "off"}`,
+        `Selection: ${selection.mode} | Outlines: ${selection.visible} | Complete: ${!!range}`,
     ];
     points.forEach((point, index) => {
         if (point) lines.push(`${index === 0 ? "Pos1" : `Pos2 #${index}`}: ${printLocation(point)}`);
@@ -45,7 +47,15 @@ function debugInfo(session: PlayerSession) {
 const registerInformation: CommandInfo = {
     name: "worldedit",
     description: "commands.wedit:worldedit.description",
-    usage: [{ subName: "version" }, { subName: "perf" }, { subName: "debug", args: [{ subName: "info" }, { subName: "advanced", args: debugToggleArgs }, ...debugToggleArgs] }, { subName: "app" }],
+    usage: [
+        { subName: "version" },
+        { subName: "perf" },
+        {
+            subName: "debug",
+            args: [{ subName: "info" }, { subName: "chat", args: debugToggleArgs }, { subName: "sel_info", args: debugToggleArgs }, { subName: "_status", args: [] }],
+        },
+        { subName: "app" },
+    ],
     aliases: ["we"],
 };
 
@@ -57,10 +67,22 @@ registerCommand(registerInformation, function (session, builder, args) {
         return RawText.translate(`commands.wedit:worldedit.perf.${session.performanceMode ? "enabled" : "disabled"}`);
     } else if (args.has("debug")) {
         if (args.has("info")) return debugInfo(session);
-        const level = args.has("advanced") ? "advanced" : "normal";
-        session.debugLevel = args.has("off") || (!args.has("on") && session.debugLevel === level) ? "off" : level;
-        const result = RawText.translate(`commands.wedit:worldedit.debug.${session.debugMode ? "enabled" : "disabled"}`);
-        return session.advancedDebugMode ? result.append("text", " (Advanced)") : result;
+        if (args.has("chat")) {
+            session.debugChat = args.has("on") || (!args.has("off") && !session.debugChat);
+            if (args.has("d")) session.setDebugDefault("chat", session.debugChat);
+            return RawText.translate(`commands.wedit:worldedit.debug.${session.debugChat ? "enabled" : "disabled"}`).append("text", args.has("d") ? " (Chat, saved as default)" : " (Chat)");
+        } else if (args.has("sel_info")) {
+            session.debugSelectionInfo = args.has("on") || (!args.has("off") && !session.debugSelectionInfo);
+            if (args.has("d")) session.setDebugDefault("sel_info", session.debugSelectionInfo);
+            return RawText.translate(`commands.wedit:worldedit.debug.${session.debugSelectionInfo ? "enabled" : "disabled"}`).append(
+                "text",
+                args.has("d") ? " (Selection info, saved as default)" : " (Selection info)"
+            );
+        }
+        return RawText.text(
+            `Debug chat: ${session.debugChat ? "on" : "off"} | Selection info: ${session.debugSelectionInfo ? "on" : "off"}\n` +
+                "Use ;we debug chat [on/off] [-d], ;we debug sel_info [on/off] [-d], or ;we debug info."
+        );
     } else if (args.has("app")) {
         return RawText.text("https://github.com/8Crafter-Studios/Bedrock-World-Editor");
     }
