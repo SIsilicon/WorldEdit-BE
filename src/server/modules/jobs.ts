@@ -1,12 +1,21 @@
 import { Server, RawText, Thread, getCurrentThread, sleep, regionIterateChunks, whenReady, Vector } from "@notbeer-api";
 import { Player, Dimension, Vector3, system, world, TickingAreaManager } from "@minecraft/server";
-import { PlayerSession, getSession } from "server/sessions";
+import { PlayerSession, getDebugSessions, getSession } from "server/sessions";
 import { UnloadedChunksError } from "./assert";
 
 // eslint-disable-next-line prefer-const
 let globalJobIdCounter = 0;
 
 type JobContext = number;
+
+interface DebugJobStats {
+    jobs: number;
+    steps: number;
+    blockLoadCalls: number;
+    areaLoadCalls: number;
+    tickingAreaRequests: number;
+    failedJobs: number;
+}
 
 interface job {
     stepCount: number;
@@ -29,6 +38,17 @@ let tickingAreas: TickingAreaManager;
 class JobHandler {
     private jobs = new Map<JobContext, job>();
     private current: JobContext;
+    private debugStats = new WeakMap<Thread, DebugJobStats>();
+
+    public startDebugStats(thread: Thread) {
+        this.debugStats.set(thread, { jobs: 0, steps: 0, blockLoadCalls: 0, areaLoadCalls: 0, tickingAreaRequests: 0, failedJobs: 0 });
+    }
+
+    public takeDebugStats(thread: Thread) {
+        const stats = this.debugStats.get(thread);
+        this.debugStats.delete(thread);
+        return stats;
+    }
     private occupiedTickingAreaSlots = [false, false, false, false, false];
 
     constructor() {
@@ -59,6 +79,8 @@ class JobHandler {
             thread: getCurrentThread(),
         };
         this.jobs.set(jobId, job);
+        const stats = this.debugStats.get(job.thread);
+        if (stats) stats.jobs++;
 
         const gen = "next" in func ? func : func.bind(thisArg || {})();
         let val: IteratorResult<T | JobFunction, TReturn>;
@@ -72,17 +94,26 @@ class JobHandler {
 
                 const value = val.value;
                 if ((<JobFunction>value)?.jobFunc === "setProgress") {
+                    const previousPercent = job.percent;
                     job.percent = Math.min((<JobFunction>value).data, 1);
+                    // Report milestones instead of mirroring every action bar update.
+                    if (job.message && Math.floor(job.percent * 4) > Math.floor(previousPercent * 4)) {
+                        const percent = job.stepCount > 0 ? (job.percent + job.step) / job.stepCount : job.percent;
+                        this.debugJob(jobId, job, `${(percent * 100).toFixed(2)}% ${job.stepCount > 0 ? "overall" : "of step"}: `, job.message);
+                    }
                 } else if ((<JobFunction>value)?.jobFunc === "nextStep") {
                     job.message = (<JobFunction>value).data;
                     job.percent = 0;
                     job.step++;
+                    if (stats) stats.steps++;
+                    const step = job.stepCount > 0 ? `${job.step + 1}/${job.stepCount}` : `${job.step + 1}`;
+                    this.debugJob(jobId, job, `Step ${step}: `, job.message);
                 } else if (val.value instanceof Promise) {
                     lastPromise = yield val.value;
                 }
             } catch (err) {
                 this.current = undefined;
-                this.finishJob(jobId);
+                this.finishJob(jobId, "failed");
                 throw err;
             }
             yield;
@@ -100,7 +131,10 @@ class JobHandler {
     }
 
     public *loadBlock(loc: Vector3, ctx: JobContext = this.current) {
-        const dimension = this.jobs.get(ctx).dimension;
+        const job = this.jobs.get(ctx);
+        const stats = this.debugStats.get(job.thread);
+        if (stats) stats.blockLoadCalls++;
+        const dimension = job.dimension;
         let block = dimension.getBlock(loc);
         if (!block) {
             if (!(yield* this.loadArea(Vector.sub(loc, [16, 0, 16]), Vector.add(loc, [16, 0, 16]), ctx))) return undefined;
@@ -111,6 +145,8 @@ class JobHandler {
 
     public *loadArea(start: Vector3, end: Vector3, ctx: JobContext = this.current) {
         const job = this.jobs.get(ctx);
+        const stats = this.debugStats.get(job.thread);
+        if (stats) stats.areaLoadCalls++;
         while (true) {
             if (!Jobs.isContextValid(ctx)) return false;
 
@@ -123,7 +159,10 @@ class JobHandler {
             if (!tickingAreaNeeded) return true;
 
             if (job.tickingAreaSlot === undefined) {
-                if (!job.tickingAreaRequestTime) job.tickingAreaRequestTime = Date.now();
+                if (!job.tickingAreaRequestTime) {
+                    job.tickingAreaRequestTime = Date.now();
+                    this.debugJob(ctx, job, "", "worldedit.job.loadingChunks");
+                }
                 yield sleep(1);
                 continue;
             }
@@ -131,6 +170,7 @@ class JobHandler {
             try {
                 const tickingArea = "job_ticking_slot_" + job.tickingAreaSlot;
                 if (tickingAreas.hasTickingArea(tickingArea)) tickingAreas.removeTickingArea(tickingArea);
+                if (stats) stats.tickingAreaRequests++;
                 yield tickingAreas.createTickingArea(tickingArea, { dimension: job.dimension, from: start, to: end });
             } catch {
                 throw new UnloadedChunksError("worldedit.error.tickArea");
@@ -180,12 +220,25 @@ class JobHandler {
         const history = getSession(job.player).history;
         for (const point of history.getActivePointsInThread(job.thread)) history.cancel(point);
         job.thread.abort();
-        this.finishJob(jobId);
+        this.finishJob(jobId, "cancelled");
     }
 
-    private finishJob(jobId: JobContext) {
+    private debugJob(jobId: JobContext, job: job, message: string, translation?: string) {
+        const observers = getDebugSessions(true);
+        if (!observers.length) return;
+
+        const text = RawText.text(`§8[Debug] §7Job ${jobId} (${job.player.name}): ${message}`);
+        if (translation) text.append("translate", translation);
+        const command = `tellraw @s ${text.toString()}`;
+        for (const observer of observers) Server.queueCommand(command, observer.player);
+    }
+
+    private finishJob(jobId: JobContext, outcome: "finished" | "failed" | "cancelled" = "finished") {
         if (this.jobs.has(jobId)) {
             const job = this.jobs.get(jobId);
+            const stats = this.debugStats.get(job.thread);
+            if (stats && outcome !== "finished") stats.failedJobs++;
+            this.debugJob(jobId, job, outcome === "finished" ? "" : outcome, outcome === "finished" ? "worldedit.job.finished" : undefined);
             job.percent = 1;
             job.step = job.stepCount - 1;
             if (job.message?.length) job.message = "worldedit.job.finished";

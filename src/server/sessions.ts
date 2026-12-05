@@ -89,9 +89,17 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     public performanceMode = false;
 
     /**
-     * Whether the session should run in debug mode.
+     * The level of debug information shown to this session.
      */
-    public debugMode = false;
+    public debugLevel: "off" | "normal" | "advanced" = "off";
+
+    public get debugMode() {
+        return this.debugLevel !== "off";
+    }
+
+    public get advancedDebugMode() {
+        return this.debugLevel === "advanced";
+    }
 
     /**
      * The amount of blocks that can be changed in one operation.
@@ -129,6 +137,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     private readonly lazyLoftDraw = everyCall(9);
 
     private clipboardBuffer?: RegionBuffer;
+    private copiedRegion?: { min: Vector; max: Vector; dimensionId: string; origin: Vector };
     private placementMode: "player" | "selection" = "player";
 
     constructor(player: Player) {
@@ -168,6 +177,22 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         if (this.clipboardBuffer === region) return;
         this.deleteRegion(this.clipboardBuffer);
         this.clipboardBuffer = region;
+        this.copiedRegion = undefined;
+    }
+
+    public setCopiedRegion(buffer: RegionBuffer, min: Vector, max: Vector, dimensionId: string, origin: Vector) {
+        if (this.clipboardBuffer !== buffer) return;
+        this.copiedRegion = {
+            min: min.clone(),
+            max: max.clone(),
+            dimensionId,
+            origin: origin.clone(),
+        };
+    }
+
+    public get clipboardBounds() {
+        const bounds = this.copiedRegion;
+        if (bounds) return { min: bounds.min.clone(), max: bounds.max.clone(), dimensionId: bounds.dimensionId };
     }
 
     public get clipboard() {
@@ -361,6 +386,78 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         return corners;
     }
 
+    private drawDebugLine() {
+        const points = this.selection.points.filter((point) => point).map((point) => point.offset(0.5, 0.5, 0.5));
+        if (points.length < 2) return;
+
+        // Increase the spacing for long selections, while always drawing every segment endpoint.
+        const lengths = points.slice(1).map((point, index) => points[index].distanceTo(point));
+        const spacing = Math.max(0.5, lengths.reduce((total, length) => total + length, 0) / 255);
+        for (let index = 0; index < lengths.length; index++) {
+            const start = points[index];
+            const end = points[index + 1];
+            const steps = Math.ceil(lengths[index] / spacing);
+            // The previous segment already drew this segment's starting point.
+            for (let i = index === 0 ? 0 : 1; i <= steps; i++) {
+                try {
+                    this.player.spawnParticle("minecraft:redstone_torch_dust_particle", start.lerp(end, steps ? i / steps : 0));
+                } catch {
+                    // A point on the line may be outside the loaded chunks.
+                }
+            }
+        }
+    }
+
+    private drawClipboardBounds() {
+        const bounds = this.copiedRegion;
+        if (!bounds || bounds.dimensionId !== this.player.dimension.id) return;
+
+        for (const x of [0, 1]) {
+            for (const y of [0, 1]) {
+                for (const z of [0, 1]) {
+                    try {
+                        this.player.spawnParticle("minecraft:dragon_breath_trail", bounds.origin.offset(x, y, z));
+                    } catch {
+                        // The copy origin may be outside the loaded chunks.
+                    }
+                }
+            }
+        }
+
+        const min = bounds.min;
+        const max = bounds.max.offset(1, 1, 1);
+        const size = Vector.sub(max, min);
+        const spacing = Math.max(0.75, (4 * (size.x + size.y + size.z)) / 192);
+        const particle = "minecraft:green_flame_particle";
+        // Draw the eight corners once, then the interior of all twelve edges.
+        for (const x of [min.x, max.x]) {
+            for (const y of [min.y, max.y]) {
+                for (const z of [min.z, max.z]) {
+                    const corner = new Vector(x, y, z);
+                    try {
+                        this.player.spawnParticle(particle, corner);
+                    } catch {
+                        // The copied region may be outside the loaded chunks.
+                    }
+                    const ends = [] as Vector[];
+                    if (x === min.x) ends.push(new Vector(max.x, y, z));
+                    if (y === min.y) ends.push(new Vector(x, max.y, z));
+                    if (z === min.z) ends.push(new Vector(x, y, max.z));
+                    for (const end of ends) {
+                        const steps = Math.ceil(corner.distanceTo(end) / spacing);
+                        for (let i = 1; i < steps; i++) {
+                            try {
+                                this.player.spawnParticle(particle, corner.lerp(end, i / steps));
+                            } catch {
+                                // The copied region may be outside the loaded chunks.
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     onTick() {
         const visible = this.selection.visible;
         if (visible && this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, visible === "local"));
@@ -368,6 +465,10 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
 
         this.lazySelectionDraw(() => {
             const corners = this.debugMode ? this.drawDebugCorners() : undefined;
+            if (this.advancedDebugMode) {
+                this.drawDebugLine();
+                this.drawClipboardBounds();
+            }
             if (!visible || this.selection.isEmpty) return;
             const selectionShape = this.selection.getShape();
             if (selectionShape) {
@@ -406,8 +507,8 @@ export function hasSession(playerId: string) {
     return playerSessions.has(playerId);
 }
 
-export function getDebugSessions() {
-    return [...playerSessions.values()].filter((session) => session.debugMode);
+export function getDebugSessions(advanced = false) {
+    return [...playerSessions.values()].filter((session) => (advanced ? session.advancedDebugMode : session.debugMode));
 }
 
 // Delayed a tick so that it's processed before other listeners
