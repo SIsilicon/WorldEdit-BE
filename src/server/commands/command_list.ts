@@ -64,6 +64,7 @@ import "./region/replace.js";
 import "./region/move.js";
 import "./region/overlay.js";
 import "./region/stack.js";
+import "./region/smear.js";
 import "./region/revolve.js";
 import "./region/rotate.js";
 import "./region/flip.js";
