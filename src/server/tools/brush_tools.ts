@@ -2,7 +2,7 @@ import { Player, system } from "@minecraft/server";
 import { Tool } from "./base_tool.js";
 import { Tools } from "./tool_manager.js";
 import { brushConstruct, brushTypes, Brush } from "../brushes/base_brush.js";
-import { PlayerSession } from "../sessions.js";
+import { getDebugSessions, PlayerSession } from "../sessions.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
 import { PlayerUtil } from "@modules/player_util.js";
@@ -31,6 +31,7 @@ class BrushTool extends Tool {
 
     use(player: Player, session: PlayerSession) {
         const hit = PlayerUtil.traceForBlock(player, this.range, { mask: this.traceMask });
+        if (!hit) return;
         if (this.brush.usesStrokes && session.continuousStrokes) {
             if (!strokes.has(session)) strokes.set(session, { lastUseTick: 0, hits: new VectorSet(), tempHits: [] });
             strokes.get(session).lastUseTick = system.currentTick;
@@ -85,7 +86,16 @@ class BrushTool extends Tool {
     }
 
     applyBrush(session: PlayerSession, locations: Vector[]) {
-        new Thread().start(Jobs.run.bind(Jobs), session, -1, this.brush.apply(locations, session, this.mask));
+        const brush = this.brush;
+        const stroke = brush.apply(locations, session, this.mask);
+        new Thread().start(function* () {
+            const started = Date.now();
+            yield* Jobs.run(session, -1, stroke);
+            for (const observer of getDebugSessions()) {
+                const target = locations[locations.length - 1];
+                observer.player.sendMessage(`§8[Debug] §7${session.player.name} used ${brush.id} at ${target} (${locations.length} stroke points, ${Date.now() - started} ms).`);
+            }
+        });
     }
 
     delete() {

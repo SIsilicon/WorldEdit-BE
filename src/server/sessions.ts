@@ -1,5 +1,5 @@
 import { Player, system, Vector3 } from "@minecraft/server";
-import { Server, Vector, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
+import { Server, Vector, VectorSet, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
 import { Tools } from "./tools/tool_manager.js";
 import { createHistoryBufferForSession, History } from "@modules/history.js";
 import { Mask } from "@modules/mask.js";
@@ -339,16 +339,42 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history.clear();
     }
 
-    onTick() {
-        if (!this.selection.visible) return;
+    private drawDebugCorners() {
+        const corners = new VectorSet();
+        this.selection.points.forEach((point, index) => {
+            const particle = index === 0 ? "minecraft:basic_flame_particle" : "minecraft:blue_flame_particle";
+            for (const x of [0, 1]) {
+                for (const y of [0, 1]) {
+                    for (const z of [0, 1]) {
+                        const corner = point.offset(x, y, z);
+                        if (corners.has(corner)) continue;
+                        corners.add(corner);
+                        try {
+                            this.player.spawnParticle(particle, corner);
+                        } catch {
+                            // A selection point may be outside the loaded chunks.
+                        }
+                    }
+                }
+            }
+        });
+        return corners;
+    }
 
-        // Draw Loft
-        if (this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, this.selection.visible === "local"));
-        // Draw Selection
-        if (!this.selection.isEmpty) {
-            const [shape, loc] = this.selection.getShape() ?? [undefined, undefined];
-            if (shape) this.lazySelectionDraw(() => shape.draw(this.player, loc, this.selection.visible === "local"));
-        }
+    onTick() {
+        const visible = this.selection.visible;
+        if (visible && this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, visible === "local"));
+        if (!visible && !this.debugMode) return;
+
+        this.lazySelectionDraw(() => {
+            const corners = this.debugMode ? this.drawDebugCorners() : undefined;
+            if (!visible || this.selection.isEmpty) return;
+            const selectionShape = this.selection.getShape();
+            if (selectionShape) {
+                const [shape, loc] = selectionShape;
+                shape.draw(this.player, loc, visible === "local", corners);
+            }
+        });
     }
 }
 

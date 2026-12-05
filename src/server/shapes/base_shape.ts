@@ -86,11 +86,23 @@ export abstract class Shape {
         return ChunkStatus.DETAIL;
     }
 
-    public draw(player: Player, loc: Vector3, isLocal = false) {
+    public draw(player: Player, loc: Vector3, isLocal = false, debugCorners?: VectorSet) {
+        let otherViewers: Player[];
         try {
             for (const [id, pos] of (this.outlineCache = this.outlineCache ?? this.getOutline())) {
                 try {
-                    (isLocal ? player : player.dimension).spawnParticle(id, pos.add(loc));
+                    const point = pos.add(loc);
+                    if (debugCorners && id === "wedit:selection_draw") {
+                        const corner = point.round();
+                        if (debugCorners.has(corner) && point.distanceTo(corner) < 0.00001) {
+                            if (!isLocal) {
+                                otherViewers ??= player.dimension.getPlayers().filter((viewer) => viewer.id !== player.id);
+                                for (const viewer of otherViewers) viewer.spawnParticle(id, point);
+                            }
+                            continue;
+                        }
+                    }
+                    (isLocal ? player : player.dimension).spawnParticle(id, point);
                 } catch {
                     /* pass */
                 }
