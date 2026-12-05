@@ -2,7 +2,6 @@ import { Player, system } from "@minecraft/server";
 import { Tool } from "./base_tool.js";
 import { Tools } from "./tool_manager.js";
 import { brushConstruct, brushTypes, Brush } from "../brushes/base_brush.js";
-import type { SphereBrush } from "../brushes/sphere_brush.js";
 import { PlayerSession } from "../sessions.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
@@ -13,35 +12,71 @@ import { Jobs } from "@modules/jobs.js";
 const outlines = new WeakMap<PlayerSession, { lastHit: Vector; lazyCall: (cb: () => any) => void }>();
 const strokes = new WeakMap<PlayerSession, { lastUseTick: number; hits: VectorSet<Vector>; tempHits: Vector[] }>();
 
-/** Draw the three diameters of the sphere preview, using its block-centered geometry. */
-function drawSphereBrushMarkers(player: Player, origin: Vector, radius: number) {
-    const outlineRadius = radius + 0.5;
-    if (!Number.isFinite(outlineRadius) || outlineRadius <= 0) return;
-
-    const center = origin.offset(0.5, 0.5, 0.5);
-    const spawn = (particle: string, point: Vector) => {
-        try {
-            player.spawnParticle(particle, point);
-        } catch {
-            // A preview point may be outside the loaded chunks.
-        }
-    };
-
-    spawn("wedit:debug_red", center);
-
-    // Space diameter particles two blocks apart, increasing the spacing for
-    // very large brushes. The outline and red marker cover the endpoints and center.
-    const spacing = Math.max(2, outlineRadius / 32);
-    for (let i = 1; i < 32; i++) {
-        const distance = i * spacing;
-        if (distance >= outlineRadius) break;
-        for (const sign of [-1, 1]) {
-            const d = distance * sign;
-            spawn("wedit:debug_yellow", center.offset(d, 0, 0));
-            spawn("wedit:debug_yellow", center.offset(0, d, 0));
-            spawn("wedit:debug_yellow", center.offset(0, 0, d));
-        }
+function spawnPreviewParticle(player: Player, particle: string, point: Vector) {
+    try {
+        player.spawnParticle(particle, point);
+    } catch {
+        // A preview point may be outside the loaded chunks.
     }
+}
+
+function isNear(point: Vector, others: Vector[], epsilon = 0.00001) {
+    return others.some((other) => point.distanceTo(other) < epsilon);
+}
+
+function drawPreviewLine(player: Player, particle: string, start: Vector, end: Vector, spacing = 2, excluded: Vector[] = []) {
+    const length = start.distanceTo(end);
+    if (!Number.isFinite(length) || length <= 0) return;
+
+    const steps = Math.max(1, Math.ceil(length / Math.max(spacing, 0.001)));
+    for (let i = 0; i <= steps; i++) {
+        const point = start.lerp(end, steps ? i / steps : 0);
+        if (isNear(point, excluded)) continue;
+        spawnPreviewParticle(player, particle, point);
+    }
+}
+
+function getRegionCenterAndExtents(min: Vector, max: Vector) {
+    const center = min.lerp(max, 0.5).offset(0.5, 0.5, 0.5);
+    const extents = Vector.sub(max.offset(1, 1, 1), min).mul(0.5);
+    return { center, extents };
+}
+
+function drawSphereLikeBrushMarkers(player: Player, min: Vector, max: Vector) {
+    const { center, extents } = getRegionCenterAndExtents(min, max);
+    spawnPreviewParticle(player, "wedit:debug_red", center);
+
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+}
+
+function drawCylinderBrushMarkers(player: Player, min: Vector, max: Vector) {
+    const { center, extents } = getRegionCenterAndExtents(min, max);
+    const topCenter = center.offset(0, extents.y, 0);
+    const bottomCenter = center.offset(0, -extents.y, 0);
+
+    spawnPreviewParticle(player, "wedit:debug_red", bottomCenter);
+    spawnPreviewParticle(player, "wedit:debug_red", center);
+    spawnPreviewParticle(player, "wedit:debug_red", topCenter);
+
+    drawPreviewLine(player, "wedit:debug_yellow", bottomCenter, topCenter, 2, [bottomCenter, center, topCenter]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+}
+
+function drawCuboidBrushMarkers(player: Player, min: Vector, max: Vector) {
+    const { center, extents } = getRegionCenterAndExtents(min, max);
+    spawnPreviewParticle(player, "wedit:debug_red", center);
+
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+}
+
+function drawStructureBrushMarkers(player: Player, min: Vector, max: Vector) {
+    const { center } = getRegionCenterAndExtents(min, max);
+    spawnPreviewParticle(player, "wedit:debug_red", center);
 }
 
 class BrushTool extends Tool {
@@ -102,8 +137,18 @@ class BrushTool extends Tool {
             const draw = () => {
                 const origin = Vector.add(hit, offset);
                 shape.draw(player, origin, session.drawOutlines === "local");
-                if (session.selectionInfo && this.brush.id === "sphere_brush") {
-                    drawSphereBrushMarkers(player, origin, (this.brush as SphereBrush).radius);
+
+                if (!session.selectionInfo) return;
+
+                const [min, max] = shape.getRegion(origin);
+                if (["sphere_brush", "blob_brush", "erosion_brush"].includes(this.brush.id)) {
+                    drawSphereLikeBrushMarkers(player, min, max);
+                } else if (this.brush.id === "cylinder_brush") {
+                    drawCylinderBrushMarkers(player, min, max);
+                } else if (this.brush.id === "smooth_brush") {
+                    drawCuboidBrushMarkers(player, min, max);
+                } else if (this.brush.id === "structure_brush") {
+                    drawStructureBrushMarkers(player, min, max);
                 }
             };
             if (lastHit && !lastHit.equals(hit)) draw();
