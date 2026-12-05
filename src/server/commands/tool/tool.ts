@@ -6,7 +6,7 @@ import { assertPermission } from "@modules/assert.js";
 import { Mask } from "@modules/mask.js";
 import { RawText } from "@notbeer-api";
 import { Cardinal, CardinalDirection } from "@modules/directions.js";
-import { commandSubDef, commandArguments } from "library/@types/classes/CommandBuilder.js";
+import { commandArguments } from "library/@types/classes/CommandBuilder.js";
 import { Pattern } from "@modules/pattern.js";
 
 const registerInformation = defineCommandInfo({
@@ -84,63 +84,63 @@ type ToolArgs = commandArguments<typeof registerInformation.usage>;
 
 const stack_command = (session: PlayerSession, args: ToolArgs) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[1]).permission);
+    assertPermission(player, registerInformation.usage[1].permission);
     session.bindTool("stacker_wand", null, args.range, args.mask);
     return RawText.translate("commands.wedit:tool.bind.stacker").with(heldItemName(player));
 };
 
 const extruder_command = (session: PlayerSession, args: ToolArgs) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[1]).permission);
+    assertPermission(player, registerInformation.usage[1].permission);
     session.bindTool("extruder_wand", null, args.range, args.d);
     return RawText.translate("commands.wedit:tool.bind.extruder").with(heldItemName(player));
 };
 
 const selwand_command = (session: PlayerSession) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[2]).permission);
+    assertPermission(player, registerInformation.usage[2].permission);
     session.bindTool("selection_wand", null);
     return RawText.translate("commands.wedit:tool.bind.selwand").with(heldItemName(player));
 };
 
 const navwand_command = (session: PlayerSession) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[3]).permission);
+    assertPermission(player, registerInformation.usage[3].permission);
     session.bindTool("navigation_wand", null);
     return RawText.translate("commands.wedit:tool.bind.navwand").with(heldItemName(player));
 };
 
 const farwand_command = (session: PlayerSession) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[4]).permission);
+    assertPermission(player, registerInformation.usage[4].permission);
     session.bindTool("far_selection_wand", null);
     return RawText.translate("commands.wedit:tool.bind.farwand").with(heldItemName(player));
 };
 
 const cmd_command = (session: PlayerSession, args: ToolArgs) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[5]).permission);
+    assertPermission(player, registerInformation.usage[5].permission);
     session.bindTool("command_wand", null, args.command.join(" "));
     return RawText.translate("commands.wedit:tool.bind.cmd").with(heldItemName(player));
 };
 
 const fill_command = (session: PlayerSession, args: ToolArgs) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[6]).permission);
+    assertPermission(player, registerInformation.usage[6].permission);
     session.bindTool("fill_wand", null, args.pattern, args.radius, args.depth, args.direction);
     return RawText.translate("commands.wedit:tool.bind.fill").with(heldItemName(player));
 };
 
 const repl_command = (session: PlayerSession, args: ToolArgs) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[7]).permission);
+    assertPermission(player, registerInformation.usage[7].permission);
     session.bindTool("replacer_wand", null, args.pattern);
     return RawText.translate("commands.wedit:tool.bind.repl").with(heldItemName(player));
 };
 
 const cycler_command = (session: PlayerSession) => {
     const player = session.player;
-    assertPermission(player, (<commandSubDef>registerInformation.usage[8]).permission);
+    assertPermission(player, registerInformation.usage[8].permission);
     session.bindTool("cycler_wand", null);
     return RawText.translate("commands.wedit:tool.bind.cycler").with(heldItemName(player));
 };

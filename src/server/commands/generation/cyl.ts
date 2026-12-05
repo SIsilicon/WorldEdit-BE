@@ -46,7 +46,7 @@ export function* runCyl(session: PlayerSession, args: commandArguments<typeof re
 
     const loc = session.getPlacementPosition().offset(0, isRaised ? height / 2 : 0, 0);
 
-    const cylShape = new CylinderShape(height, ...(<[number, number]>radii), args.d?.getDirection(session.player));
+    const cylShape = new CylinderShape(height, ...radii, args.d?.getDirection(session.player));
     const count = yield* Jobs.run(session, 2, cylShape.generate(loc, pattern, null, session, { hollow: isHollow }));
     return RawText.translate("commands.wedit:blocks.created").with(`${count}`);
 }

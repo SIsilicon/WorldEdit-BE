@@ -11,7 +11,7 @@ import { StructureBrush } from "server/brushes/structure_brush.js";
 import { ErosionBrush, ErosionType } from "server/brushes/erosion_brush.js";
 import { OverlayBrush } from "server/brushes/overlay_brush.js";
 import { BlobBrush } from "server/brushes/blob_brush.js";
-import { commandSubDef, commandArguments } from "library/@types/classes/CommandBuilder.js";
+import { commandArguments } from "library/@types/classes/CommandBuilder.js";
 import { RaiseBrush } from "server/brushes/raise_brush.js";
 import { Easing } from "@modules/easing.js";
 
@@ -139,19 +139,19 @@ export function createDefaultBrush() {
 type BrushArgs = commandArguments<typeof registerInformation.usage>;
 
 const sphereSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[1]).permission!);
+    assertPermission(session.player, registerInformation.usage[1].permission);
     session.bindTool("brush", null, new SphereBrush(args.radius, args.pattern, args.h));
     return RawText.translate("commands.wedit:brush.bind.sphere").with(args.radius);
 };
 
 const cylinderSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[2]).permission);
+    assertPermission(session.player, registerInformation.usage[2].permission);
     session.bindTool("brush", null, new CylinderBrush(args.radius, args.height, args.pattern, args.h));
     return RawText.translate("commands.wedit:brush.bind.cylinder").with(args.radius).with(args.height);
 };
 
 const smoothSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[3]).permission);
+    assertPermission(session.player, registerInformation.usage[3].permission);
     session.bindTool("brush", null, new SmoothBrush(args.radius, args.iterations, args.mask));
 
     const msg = "commands.wedit:brush.bind.smooth." + (args.mask.empty() ? "noFilter" : "filter");
@@ -159,7 +159,7 @@ const smoothSubCommand = (session: PlayerSession, args: BrushArgs) => {
 };
 
 const raiseSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[4]).permission);
+    assertPermission(session.player, registerInformation.usage[4].permission);
     const heightMask = args.m ?? new Mask();
     const falloffType = args.falloffType ?? new Easing();
     const falloffAmount = args.falloffAmount ?? 0;
@@ -170,7 +170,7 @@ const raiseSubCommand = (session: PlayerSession, args: BrushArgs) => {
 };
 
 const structSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[5]).permission);
+    assertPermission(session.player, registerInformation.usage[5].permission);
     const clipboard = args.clipboard;
     if (clipboard) assertClipboard(session);
 
@@ -180,7 +180,7 @@ const structSubCommand = (session: PlayerSession, args: BrushArgs) => {
 };
 
 const erodeSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[6]).permission);
+    assertPermission(session.player, registerInformation.usage[6].permission);
 
     let type = ErosionType.DEFAULT;
     if (args.lift) type = ErosionType.LIFT;
@@ -194,14 +194,14 @@ const erodeSubCommand = (session: PlayerSession, args: BrushArgs) => {
 };
 
 const overlaySubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[7]).permission);
+    assertPermission(session.player, registerInformation.usage[7].permission);
     session.bindTool("brush", null, new OverlayBrush(args.radius, args.depth, args.pattern, args.mask));
     session.setToolProperty(null, "traceMask", new Mask("!water,air,lava"));
     return RawText.translate("commands.wedit:brush.bind.overlay").with(args.radius);
 };
 
 const blobSubCommand = (session: PlayerSession, args: BrushArgs) => {
-    assertPermission(session.player, (<commandSubDef>registerInformation.usage[8]).permission);
+    assertPermission(session.player, registerInformation.usage[8].permission);
     session.bindTool("brush", null, new BlobBrush(args.radius, args.pattern, args.growPercent, args.smoothness));
     session.setToolProperty(null, "traceMask", new Mask("!water,air,lava"));
     return RawText.translate("commands.wedit:brush.bind.blob").with(args.radius);

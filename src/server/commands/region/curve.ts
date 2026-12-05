@@ -19,7 +19,7 @@ const registerInformation = defineCommandInfo({
 export const curveCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
     if (session.selection.mode != "convex") throw "commands.wedit:curve.invalidType";
-    const thickness = <number>args.thickness;
+    const thickness = args.thickness;
 
     const points = session.selection.points;
     let count: number;

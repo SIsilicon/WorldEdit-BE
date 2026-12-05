@@ -12,7 +12,7 @@ const registerInformation = defineCommandInfo({
 
 export const trimCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
-    const mask = (<Mask>args.mask).withContext(session);
+    const mask = args.mask.withContext(session);
     const [min, max] = session.selection.getRange();
     const dimension = session.player.dimension;
 

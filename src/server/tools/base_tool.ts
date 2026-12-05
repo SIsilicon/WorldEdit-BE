@@ -90,7 +90,7 @@ export abstract class Tool {
                         if (!(action == ToolAction.USE && self.useOnTick == tick)) {
                             if (action == ToolAction.USE_ON) self.useOnTick = tick;
                             const result = self[action]!(player, session, loc);
-                            if (typeof (result as Generator)?.next === "function") yield* result as Generator;
+                            if (result && typeof result.next === "function") yield* result;
                         }
                     }
                 } catch (e) {

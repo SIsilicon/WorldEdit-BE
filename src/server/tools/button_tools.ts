@@ -60,8 +60,7 @@ class PasteTool extends CommandButton implements PreviewPaste {
     }
 
     outlines = new WeakMap();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(PasteTool, "paste", "wedit:paste_button");
 
@@ -84,8 +83,7 @@ class RotateCWTool extends Tool implements PreviewPaste {
         rotateCommand(player, { rotate: 90, o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(RotateCWTool, "rotate_cw", "wedit:rotate_cw_button");
 
@@ -96,8 +94,7 @@ class RotateCCWTool extends Tool implements PreviewPaste {
         rotateCommand(player, { rotate: -90, o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(RotateCCWTool, "rotate_ccw", "wedit:rotate_ccw_button");
 
@@ -108,8 +105,7 @@ class FlipTool extends Tool implements PreviewPaste {
         flipCommand(player, { o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(FlipTool, "flip", "wedit:flip_button");
 

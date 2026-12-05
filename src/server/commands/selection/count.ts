@@ -13,7 +13,7 @@ const registerInformation = defineCommandInfo({
 
 export const countCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
-    const mask = (<Mask>args.mask).withContext(session);
+    const mask = args.mask.withContext(session);
 
     const total = session.selection.getBlockCount();
     const count = yield* Jobs.run(session, 1, function* () {

@@ -22,7 +22,7 @@ interface fillContext extends FloodFillContext {
 }
 
 export const fillCommand = registerCommand(registerInformation, function* (session, args) {
-    const fillDir = (<Cardinal>args.direction).getDirection(session.player);
+    const fillDir = args.direction.getDirection(session.player);
     const depth: number = args.depth;
     const startBlock = session.getPlacementPosition();
 
@@ -42,7 +42,7 @@ export const fillCommand = registerCommand(registerInformation, function* (sessi
 
         if (!blocks.size) return blocks;
         const [min, max] = regionBounds(blocks);
-        const pattern = (<Pattern>args.pattern).withContext(session, [min, max]);
+        const pattern = args.pattern.withContext(session, [min, max]);
 
         const history = session.history;
         const record = history.record();

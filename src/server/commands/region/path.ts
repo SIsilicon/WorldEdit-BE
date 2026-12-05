@@ -17,7 +17,7 @@ export const pathCommand = registerCommand(registerInformation, function* (sessi
     assertSelection(session);
     if (session.selection.mode != "convex") throw "commands.wedit:curve.invalidType";
 
-    const spacing = <number>args.spacing;
+    const spacing = args.spacing;
 
     const clipboard = session.clipboard;
     const offset = clipboard.getSize().mul(0.5).floor().mul(-1);

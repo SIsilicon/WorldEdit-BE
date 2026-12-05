@@ -36,7 +36,7 @@ export const fillrCommand = registerCommand(registerInformation, function* (sess
 
         if (!blocks.size) return blocks;
         const [min, max] = regionBounds(blocks);
-        const pattern = (<Pattern>args.pattern).withContext(session, [min, max]);
+        const pattern = args.pattern.withContext(session, [min, max]);
 
         const history = session.history;
         const record = history.record();

@@ -10,12 +10,7 @@ const registerInformation = defineCommandInfo({
     usage: [
         {
             subName: "create",
-            args: [
-                { flag: "s" },
-                { flag: "f", name: "fade", type: "float", range: [0, 1] as [number, number] },
-                { name: "id", type: "string" },
-                { name: "patterns", type: "Pattern...", default: [new Pattern("stone")] },
-            ],
+            args: [{ flag: "s" }, { flag: "f", name: "fade", type: "float", range: [0, 1] }, { name: "id", type: "string" }, { name: "patterns", type: "Pattern...", default: [new Pattern("stone")] }],
         },
         {
             subName: "delete",
