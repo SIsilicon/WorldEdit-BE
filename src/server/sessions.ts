@@ -451,16 +451,19 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         }
         if (points.length < 2) return;
 
-        // Increase the spacing for long selections, while always drawing every segment endpoint.
+        // Keep short lines dense and gradually space out longer lines.
         const lengths = points.slice(1).map((point, index) => points[index].distanceTo(point));
-        const spacing = Math.max(0.5, lengths.reduce((total, length) => total + length, 0) / 255);
+        const budgetSpacing = lengths.reduce((total, length) => total + length, 0) / 255;
         for (let index = 0; index < lengths.length; index++) {
             const start = points[index];
             const end = points[index + 1];
-            const steps = Math.ceil(lengths[index] / spacing);
+            const length = lengths[index];
+            if (!Number.isFinite(length) || length <= 0) continue;
+            const span = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y), Math.abs(end.z - start.z));
+            const spacing = Math.max(1, span / 10, budgetSpacing);
             // Red center markers already cover the segment endpoints.
-            for (let i = 1; i < steps; i++) {
-                const point = start.lerp(end, i / steps);
+            for (let distance = spacing; distance < length - 0.00001; distance += spacing) {
+                const point = start.lerp(end, distance / length);
                 if (markers.has(point)) continue;
                 try {
                     this.player.spawnParticle("wedit:debug_yellow", point);
@@ -524,14 +527,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         }
         this.drawSelectionHalfLines(
             center,
-            [
-                bottom,
-                top,
-                new Vector(min.x, center.y, center.z),
-                new Vector(outerMax.x, center.y, center.z),
-                new Vector(center.x, center.y, min.z),
-                new Vector(center.x, center.y, outerMax.z),
-            ],
+            [bottom, top, new Vector(min.x, center.y, center.z), new Vector(outerMax.x, center.y, center.z), new Vector(center.x, center.y, min.z), new Vector(center.x, center.y, outerMax.z)],
             points,
             markers
         );
@@ -541,8 +537,10 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         for (const end of ends) {
             const length = center.distanceTo(end);
             if (!Number.isFinite(length) || length <= 0) continue;
-            // Two-block spacing, with a cap of 31 particles per half-line.
-            const spacing = Math.max(2, length / 32);
+            // Use the full line's width along its longest axis, not the diagonal length.
+            // Up to 10 blocks: one particle per block; wider lines get progressively sparser.
+            const span = 2 * Math.max(Math.abs(end.x - center.x), Math.abs(end.y - center.y), Math.abs(end.z - center.z));
+            const spacing = Math.max(1, span / 10, length / 32);
             for (let distance = spacing; distance < length - 0.00001; distance += spacing) {
                 const point = center.lerp(end, distance / length);
                 // Leave the red center, pos1/pos2 and colored block corners unobscured.

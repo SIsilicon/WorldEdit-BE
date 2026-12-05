@@ -24,15 +24,21 @@ function isNear(point: Vector, others: Vector[], epsilon = 0.00001) {
     return others.some((other) => point.distanceTo(other) < epsilon);
 }
 
-function drawPreviewLine(player: Player, particle: string, start: Vector, end: Vector, spacing = 2, excluded: Vector[] = []) {
+function drawPreviewLine(player: Player, particle: string, start: Vector, end: Vector, excluded: Vector[] = []) {
     const length = start.distanceTo(end);
     if (!Number.isFinite(length) || length <= 0) return;
 
-    const steps = Math.max(1, Math.ceil(length / Math.max(spacing, 0.001)));
-    for (let i = 0; i <= steps; i++) {
-        const point = start.lerp(end, steps ? i / steps : 0);
-        if (isNear(point, excluded)) continue;
-        spawnPreviewParticle(player, particle, point);
+    const span = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y), Math.abs(end.z - start.z));
+    const spacing = Math.max(1, span / 10, length / 64);
+    const center = start.lerp(end, 0.5);
+    // Sample symmetrically from the center. Red markers and the outer outline
+    // already cover the center and endpoints.
+    for (const target of [start, end]) {
+        for (let distance = spacing; distance < length / 2 - 0.00001; distance += spacing) {
+            const point = center.lerp(target, distance / (length / 2));
+            if (isNear(point, excluded)) continue;
+            spawnPreviewParticle(player, particle, point);
+        }
     }
 }
 
@@ -46,9 +52,9 @@ function drawSphereLikeBrushMarkers(player: Player, min: Vector, max: Vector) {
     const { center, extents } = getRegionCenterAndExtents(min, max);
     spawnPreviewParticle(player, "wedit:debug_red", center);
 
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), 2, [center]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), [center]);
 }
 
 function drawCylinderBrushMarkers(player: Player, min: Vector, max: Vector) {
@@ -60,18 +66,18 @@ function drawCylinderBrushMarkers(player: Player, min: Vector, max: Vector) {
     spawnPreviewParticle(player, "wedit:debug_red", center);
     spawnPreviewParticle(player, "wedit:debug_red", topCenter);
 
-    drawPreviewLine(player, "wedit:debug_yellow", bottomCenter, topCenter, 2, [bottomCenter, center, topCenter]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", bottomCenter, topCenter, [bottomCenter, center, topCenter]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), [center]);
 }
 
 function drawCuboidBrushMarkers(player: Player, min: Vector, max: Vector) {
     const { center, extents } = getRegionCenterAndExtents(min, max);
     spawnPreviewParticle(player, "wedit:debug_red", center);
 
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), 2, [center]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), 2, [center]);
-    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), 2, [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(-extents.x, 0, 0), center.offset(extents.x, 0, 0), [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, -extents.y, 0), center.offset(0, extents.y, 0), [center]);
+    drawPreviewLine(player, "wedit:debug_yellow", center.offset(0, 0, -extents.z), center.offset(0, 0, extents.z), [center]);
 }
 
 function drawStructureBrushMarkers(player: Player, min: Vector, max: Vector) {
