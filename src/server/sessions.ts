@@ -367,7 +367,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     private drawDebugCorners() {
         const corners = new VectorSet();
         this.selection.points.forEach((point, index) => {
-            const particle = index === 0 ? "minecraft:basic_flame_particle" : "minecraft:blue_flame_particle";
+            const particle = index === 0 ? "wedit:debug_orange" : "wedit:debug_blue";
             for (const x of [0, 1]) {
                 for (const y of [0, 1]) {
                     for (const z of [0, 1]) {
@@ -386,8 +386,32 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         return corners;
     }
 
-    private drawDebugLine() {
+    private drawDebugLine(markers: VectorSet) {
+        // Mark the center of the entire selection.
+        if (!this.selection.isEmpty && this.selection.getShape()) {
+            const [min, max] = this.selection.getRange();
+            const center = min.lerp(max, 0.5).offset(0.5, 0.5, 0.5);
+
+            if (!markers.has(center)) {
+                try {
+                    this.player.spawnParticle("wedit:debug_red", center);
+                    markers.add(center);
+                } catch {
+                    // The center may be outside the loaded chunks.
+                }
+            }
+        }
+
         const points = this.selection.points.filter((point) => point).map((point) => point.offset(0.5, 0.5, 0.5));
+        for (const point of points) {
+            if (markers.has(point)) continue;
+            try {
+                this.player.spawnParticle("wedit:debug_red", point);
+                markers.add(point);
+            } catch {
+                // The selection point may be outside the loaded chunks.
+            }
+        }
         if (points.length < 2) return;
 
         // Increase the spacing for long selections, while always drawing every segment endpoint.
@@ -397,10 +421,12 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
             const start = points[index];
             const end = points[index + 1];
             const steps = Math.ceil(lengths[index] / spacing);
-            // The previous segment already drew this segment's starting point.
-            for (let i = index === 0 ? 0 : 1; i <= steps; i++) {
+            // Red center markers already cover the segment endpoints.
+            for (let i = 1; i < steps; i++) {
+                const point = start.lerp(end, i / steps);
+                if (markers.has(point)) continue;
                 try {
-                    this.player.spawnParticle("minecraft:redstone_torch_dust_particle", start.lerp(end, steps ? i / steps : 0));
+                    this.player.spawnParticle("wedit:debug_yellow", point);
                 } catch {
                     // A point on the line may be outside the loaded chunks.
                 }
@@ -408,27 +434,41 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         }
     }
 
-    private drawClipboardBounds() {
-        const bounds = this.copiedRegion;
-        if (!bounds || bounds.dimensionId !== this.player.dimension.id) return;
-
-        for (const x of [0, 1]) {
-            for (const y of [0, 1]) {
-                for (const z of [0, 1]) {
+    private drawDebugOrigin(origin: Vector, inset = 0) {
+        for (const x of [inset, 1 - inset]) {
+            for (const y of [inset, 1 - inset]) {
+                for (const z of [inset, 1 - inset]) {
                     try {
-                        this.player.spawnParticle("minecraft:dragon_breath_trail", bounds.origin.offset(x, y, z));
+                        this.player.spawnParticle("wedit:debug_green", origin.offset(x, y, z));
                     } catch {
-                        // The copy origin may be outside the loaded chunks.
+                        // The origin may be outside the loaded chunks.
                     }
                 }
             }
         }
+    }
+
+    private drawPlacementOrigin() {
+        if (this.placementMode === "player") return;
+        const origin = this.selection.points[0];
+        if (!origin) return;
+        // Avoid drawing a second cube if the clipboard already marks this origin.
+        if (this.copiedRegion?.dimensionId === this.player.dimension.id && this.copiedRegion.origin.equals(origin)) return;
+        // Inset the live placement marker so it is distinguishable from pos1's corners.
+        this.drawDebugOrigin(origin, 0.15);
+    }
+
+    private drawClipboardBounds() {
+        const bounds = this.copiedRegion;
+        if (!bounds || bounds.dimensionId !== this.player.dimension.id) return;
+
+        this.drawDebugOrigin(bounds.origin);
 
         const min = bounds.min;
         const max = bounds.max.offset(1, 1, 1);
         const size = Vector.sub(max, min);
         const spacing = Math.max(0.75, (4 * (size.x + size.y + size.z)) / 192);
-        const particle = "minecraft:green_flame_particle";
+        const particle = "wedit:debug_purple";
         // Draw the eight corners once, then the interior of all twelve edges.
         for (const x of [min.x, max.x]) {
             for (const y of [min.y, max.y]) {
@@ -466,8 +506,9 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.lazySelectionDraw(() => {
             const corners = this.debugMode ? this.drawDebugCorners() : undefined;
             if (this.advancedDebugMode) {
-                this.drawDebugLine();
+                this.drawDebugLine(corners);
                 this.drawClipboardBounds();
+                this.drawPlacementOrigin();
             }
             if (!visible || this.selection.isEmpty) return;
             const selectionShape = this.selection.getShape();

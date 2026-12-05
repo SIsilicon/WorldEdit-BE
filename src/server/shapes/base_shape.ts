@@ -87,24 +87,36 @@ export abstract class Shape {
     }
 
     public draw(player: Player, loc: Vector3, isLocal = false, debugCorners?: VectorSet) {
-        let otherViewers: Player[];
         try {
+            const otherViewers = isLocal ? [] : player.dimension.getPlayers().filter((viewer) => viewer.id !== player.id);
             for (const [id, pos] of (this.outlineCache = this.outlineCache ?? this.getOutline())) {
-                try {
-                    const point = pos.add(loc);
-                    if (debugCorners && id === "wedit:selection_draw") {
-                        const corner = point.round();
-                        if (debugCorners.has(corner) && point.distanceTo(corner) < 0.00001) {
-                            if (!isLocal) {
-                                otherViewers ??= player.dimension.getPlayers().filter((viewer) => viewer.id !== player.id);
-                                for (const viewer of otherViewers) viewer.spawnParticle(id, point);
-                            }
-                            continue;
-                        }
+                const point = pos.add(loc);
+                if (id !== "wedit:selection_draw") {
+                    try {
+                        (isLocal ? player : player.dimension).spawnParticle(id, point);
+                    } catch {
+                        /* pass */
                     }
-                    (isLocal ? player : player.dimension).spawnParticle(id, point);
-                } catch {
-                    /* pass */
+                    continue;
+                }
+
+                const corner = point.round();
+                const marked = debugCorners && (debugCorners.has(point) || (debugCorners.has(corner) && point.distanceTo(corner) < 0.00001));
+                if (!marked) {
+                    try {
+                        player.spawnParticle(id, point);
+                    } catch {
+                        /* pass */
+                    }
+                }
+
+                // Shared outlines are gray for everyone except their owner.
+                for (const viewer of otherViewers) {
+                    try {
+                        viewer.spawnParticle("wedit:selection_other", point);
+                    } catch {
+                        /* pass */
+                    }
                 }
             }
         } catch {
