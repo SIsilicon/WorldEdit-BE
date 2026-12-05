@@ -2,6 +2,7 @@ import { Player, system } from "@minecraft/server";
 import { Tool } from "./base_tool.js";
 import { Tools } from "./tool_manager.js";
 import { brushConstruct, brushTypes, Brush } from "../brushes/base_brush.js";
+import type { SphereBrush } from "../brushes/sphere_brush.js";
 import { PlayerSession } from "../sessions.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
@@ -11,6 +12,37 @@ import { Jobs } from "@modules/jobs.js";
 
 const outlines = new WeakMap<PlayerSession, { lastHit: Vector; lazyCall: (cb: () => any) => void }>();
 const strokes = new WeakMap<PlayerSession, { lastUseTick: number; hits: VectorSet<Vector>; tempHits: Vector[] }>();
+
+/** Draw the three diameters of the sphere preview, using its block-centered geometry. */
+function drawSphereBrushMarkers(player: Player, origin: Vector, radius: number) {
+    const outlineRadius = radius + 0.5;
+    if (!Number.isFinite(outlineRadius) || outlineRadius <= 0) return;
+
+    const center = origin.offset(0.5, 0.5, 0.5);
+    const spawn = (particle: string, point: Vector) => {
+        try {
+            player.spawnParticle(particle, point);
+        } catch {
+            // A preview point may be outside the loaded chunks.
+        }
+    };
+
+    spawn("wedit:debug_red", center);
+
+    // Space diameter particles two blocks apart, increasing the spacing for
+    // very large brushes. The outline and red marker cover the endpoints and center.
+    const spacing = Math.max(2, outlineRadius / 32);
+    for (let i = 1; i < 32; i++) {
+        const distance = i * spacing;
+        if (distance >= outlineRadius) break;
+        for (const sign of [-1, 1]) {
+            const d = distance * sign;
+            spawn("wedit:debug_yellow", center.offset(d, 0, 0));
+            spawn("wedit:debug_yellow", center.offset(0, d, 0));
+            spawn("wedit:debug_yellow", center.offset(0, 0, d));
+        }
+    }
+}
 
 class BrushTool extends Tool {
     public brush: Brush;
@@ -67,7 +99,13 @@ class BrushTool extends Tool {
             const [shape, offset] = this.brush.getOutline();
             shape.outlineParticle = session.selectionInfo ? (this.brush.id === "structure_brush" ? "wedit:debug_purple" : "wedit:debug_cyan") : "wedit:selection_draw";
             const { lastHit, lazyCall } = outlines.get(session);
-            const draw = () => shape.draw(player, Vector.add(hit, offset), session.drawOutlines === "local");
+            const draw = () => {
+                const origin = Vector.add(hit, offset);
+                shape.draw(player, origin, session.drawOutlines === "local");
+                if (session.selectionInfo && this.brush.id === "sphere_brush") {
+                    drawSphereBrushMarkers(player, origin, (this.brush as SphereBrush).radius);
+                }
+            };
             if (lastHit && !lastHit.equals(hit)) draw();
             else lazyCall(draw);
             outlines.get(session).lastHit = hit;
