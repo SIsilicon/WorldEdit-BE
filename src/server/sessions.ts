@@ -89,6 +89,11 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     public performanceMode = false;
 
     /**
+     * Whether detailed debug messages are shown in chat.
+     */
+    public debugChat = config.defaultDebugChat;
+
+    /**
      * The amount of blocks that can be changed in one operation.
      */
     public changeLimit = config.defaultChangeLimit == -1 ? Infinity : config.defaultChangeLimit;
@@ -135,6 +140,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history = createHistoryBufferForSession(this);
 
         this.selection.visible = config.drawOutlines;
+        this.debugChat = this.getDebugDefault();
 
         if (!this.getTools().length) {
             this.bindTool("selection_wand", config.wandItem);
@@ -149,6 +155,23 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
                 this.selection.mode = tag.split("_", 2)[1] as selectMode;
             }
         }
+    }
+
+    /**
+     * Returns the saved player preference, falling back to the world config.
+     */
+    public getDebugDefault() {
+        if (this.player.hasTag("wedit:debugDefault_chat_off")) return false;
+        if (this.player.hasTag("wedit:debugDefault_chat_on")) return true;
+        return config.defaultDebugChat;
+    }
+
+    /**
+     * Saves the default for future sessions, like ;sel -d.
+     */
+    public setDebugDefault(enabled: boolean) {
+        this.player.removeTag(`wedit:debugDefault_chat_${enabled ? "off" : "on"}`);
+        this.player.addTag(`wedit:debugDefault_chat_${enabled ? "on" : "off"}`);
     }
 
     public set drawOutlines(val: boolean | "local") {
@@ -373,6 +396,10 @@ export function removeSession(playerId: string) {
 
 export function hasSession(playerId: string) {
     return playerSessions.has(playerId);
+}
+
+export function getDebugSessions() {
+    return [...playerSessions.values()].filter((session) => session.debugChat);
 }
 
 // Delayed a tick so that it's processed before other listeners

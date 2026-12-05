@@ -15,6 +15,10 @@
         "description": "Whether a player's outlines are drawn by default. Outlines include selections, brush influence and paste location. Can be true, false or \"local\".",
         "default": true
     },
+    "defaultDebugChat": {
+        "description": "Whether detailed debug chat is enabled by default for players without a saved preference.",
+        "default": false
+    },
     "ticksToDeleteSession": {
         "description": "How long (in ticks) until a previously active builder's session gets deleted.\nThis includes their undo/redo history.",
         "default": 12000

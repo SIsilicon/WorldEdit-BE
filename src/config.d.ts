@@ -21,6 +21,10 @@ declare const _default: {
      */
     drawOutlines: boolean | "local";
     /**
+     * Whether detailed debug chat is enabled by default for players without a saved preference.
+     */
+    defaultDebugChat: boolean;
+    /**
      * How long (in ticks) until a previously active builder's session gets deleted.
      * This includes their undo/redo history.
      */
