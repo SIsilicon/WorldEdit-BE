@@ -45,6 +45,9 @@ export abstract class Shape {
 
     protected outlineCache: [string, Vector][];
 
+    /** Particle used for the owner's standard outline. */
+    public outlineParticle = "wedit:selection_draw";
+
     private genVars: shapeGenVars;
 
     /**
@@ -104,7 +107,7 @@ export abstract class Shape {
                 const marked = selectionMarkers && (selectionMarkers.has(point) || (selectionMarkers.has(corner) && point.distanceTo(corner) < 0.00001));
                 if (!marked) {
                     try {
-                        player.spawnParticle(id, point);
+                        player.spawnParticle(this.outlineParticle, point);
                     } catch {
                         /* pass */
                     }

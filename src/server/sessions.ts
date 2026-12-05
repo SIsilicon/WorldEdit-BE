@@ -510,7 +510,12 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
 
     onTick() {
         const visible = this.selection.visible;
-        if (visible && this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, visible === "local"));
+        if (visible && this.loft) {
+            this.lazyLoftDraw(() => {
+                this.loft.outlineParticle = this.selectionInfo ? "wedit:debug_pink" : "wedit:selection_draw";
+                this.loft.draw(this.player, Vector.ZERO, visible === "local");
+            });
+        }
         if (!visible && !this.selectionInfo) return;
 
         this.lazySelectionDraw(() => {

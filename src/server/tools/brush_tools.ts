@@ -65,9 +65,11 @@ class BrushTool extends Tool {
             if (!outlines.has(session)) outlines.set(session, { lastHit: hit, lazyCall: everyCall(4) });
 
             const [shape, offset] = this.brush.getOutline();
+            shape.outlineParticle = session.selectionInfo ? (this.brush.id === "structure_brush" ? "wedit:debug_purple" : "wedit:debug_cyan") : "wedit:selection_draw";
             const { lastHit, lazyCall } = outlines.get(session);
-            if (lastHit && !lastHit.equals(hit)) shape.draw(player, Vector.add(hit, offset));
-            else lazyCall(() => shape.draw(player, Vector.add(hit, offset)));
+            const draw = () => shape.draw(player, Vector.add(hit, offset), session.drawOutlines === "local");
+            if (lastHit && !lastHit.equals(hit)) draw();
+            else lazyCall(draw);
             outlines.get(session).lastHit = hit;
         }
 
