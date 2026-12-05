@@ -1,6 +1,6 @@
 import { Player, Vector3 } from "@minecraft/server";
 import { Shape, shapeGenOptions, shapeGenVars } from "./base_shape.js";
-import { regionBounds, regionSize, Vector } from "@notbeer-api";
+import { regionBounds, regionSize, Vector, VectorSet } from "@notbeer-api";
 import { isPointInsideHull, isPointInsideHull2D, QuickHull } from "@modules/extern/quickhull3d/quickhull.js";
 import { plotCurve } from "server/commands/region/paths_func.js";
 
@@ -51,11 +51,11 @@ export class ConvexShape extends Shape {
         return particles;
     }
 
-    public draw(player: Player, loc: Vector3) {
+    public draw(player: Player, loc: Vector3, isLocal = false, selectionMarkers?: VectorSet) {
         const temp = this.outlineCache;
         if (this.curveTick > 3 && this.curveParticles.length) this.outlineCache = this.curveParticles;
 
-        super.draw(player, loc);
+        super.draw(player, loc, isLocal, selectionMarkers);
 
         this.curveTick = (this.curveTick + 1) % 8;
         this.outlineCache = temp ?? this.outlineCache;

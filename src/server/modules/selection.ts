@@ -192,9 +192,11 @@ export class DefaultSelection extends Selection {
      * @return The minimum and maximum points of the selection
      */
     public getRange() {
-        const [shape, loc] = this.getShape();
-        if (shape) return shape.getRegion(loc);
-        return undefined;
+        const selectionShape = this.getShape();
+        if (!selectionShape) return undefined;
+
+        const [shape, loc] = selectionShape;
+        return shape.getRegion(loc);
     }
 
     protected updateShape() {
