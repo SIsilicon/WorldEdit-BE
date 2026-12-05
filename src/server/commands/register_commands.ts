@@ -78,7 +78,10 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                     contentLog.log(timeMessage);
 
                     const debugSessions = getDebugSessions();
-                    debugLog(debugSessions.filter((observer) => !observer.advancedDebugMode), timeMessage);
+                    debugLog(
+                        debugSessions.filter((observer) => !observer.advancedDebugMode),
+                        timeMessage
+                    );
                     const advancedSessions = debugSessions.filter((observer) => observer.advancedDebugMode);
                     debugLog(advancedSessions, `Command '${msg}' for '${player.name}': ${timeMessage}`);
                     const stats = Jobs.takeDebugStats(thread);
@@ -90,7 +93,11 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                             `Selection after: ${selectionSummary(session)}`,
                             `Clipboard: ${session.clipboard ? `${session.clipboard.getVolume()} blocks` : "empty"} | History recording now: ${session.history.isRecording()}`,
                         ];
-                        if (stats) lines.push(`Jobs: ${stats.jobs} | Steps: ${stats.steps} | Failed/cancelled jobs: ${stats.failedJobs}`, `Block-load calls: ${stats.blockLoadCalls} | Area-load calls: ${stats.areaLoadCalls} | Ticking-area requests: ${stats.tickingAreaRequests}`);
+                        if (stats)
+                            lines.push(
+                                `Jobs: ${stats.jobs} | Steps: ${stats.steps} | Failed/cancelled jobs: ${stats.failedJobs}`,
+                                `Block-load calls: ${stats.blockLoadCalls} | Area-load calls: ${stats.areaLoadCalls} | Ticking-area requests: ${stats.tickingAreaRequests}`
+                            );
                         debugLog(advancedSessions, lines.join("\n"));
                     }
                     if (result && advancedSessions.length) {
