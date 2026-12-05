@@ -46,12 +46,7 @@ function debugInfo(session: PlayerSession) {
 const registerInformation: CommandInfo = {
     name: "worldedit",
     description: "commands.wedit:worldedit.description",
-    usage: [
-        { subName: "version" },
-        { subName: "perf" },
-        { subName: "debug", args: debugToggleArgs },
-        { subName: "app" },
-    ],
+    usage: [{ subName: "version" }, { subName: "perf" }, { subName: "debug", args: debugToggleArgs }, { subName: "app" }],
     aliases: ["we"],
 };
 
