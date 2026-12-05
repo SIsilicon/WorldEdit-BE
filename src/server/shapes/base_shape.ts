@@ -45,6 +45,9 @@ export abstract class Shape {
 
     protected outlineCache: [string, Vector][];
 
+    /** Particle used for the owner's standard outline. */
+    public outlineParticle = "wedit:selection_draw";
+
     private genVars: shapeGenVars;
 
     /**
@@ -86,13 +89,37 @@ export abstract class Shape {
         return ChunkStatus.DETAIL;
     }
 
-    public draw(player: Player, loc: Vector3, isLocal = false) {
+    public draw(player: Player, loc: Vector3, isLocal = false, selectionMarkers?: VectorSet) {
         try {
+            const otherViewers = isLocal ? [] : player.dimension.getPlayers().filter((viewer) => viewer.id !== player.id);
             for (const [id, pos] of (this.outlineCache = this.outlineCache ?? this.getOutline())) {
-                try {
-                    (isLocal ? player : player.dimension).spawnParticle(id, pos.add(loc));
-                } catch {
-                    /* pass */
+                const point = pos.add(loc);
+                if (id !== "wedit:selection_draw") {
+                    try {
+                        (isLocal ? player : player.dimension).spawnParticle(id, point);
+                    } catch {
+                        /* pass */
+                    }
+                    continue;
+                }
+
+                const corner = point.round();
+                const marked = selectionMarkers && (selectionMarkers.has(point) || (selectionMarkers.has(corner) && point.distanceTo(corner) < 0.00001));
+                if (!marked) {
+                    try {
+                        player.spawnParticle(this.outlineParticle, point);
+                    } catch {
+                        /* pass */
+                    }
+                }
+
+                // Shared outlines are gray for everyone except their owner.
+                for (const viewer of otherViewers) {
+                    try {
+                        viewer.spawnParticle("wedit:selection_other", point);
+                    } catch {
+                        /* pass */
+                    }
                 }
             }
         } catch {

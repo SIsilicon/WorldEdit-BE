@@ -1,5 +1,5 @@
 import { Player, system, Vector3 } from "@minecraft/server";
-import { Server, Vector, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
+import { Server, Vector, VectorSet, setTickTimeout, contentLog, Databases, everyCall } from "@notbeer-api";
 import { Tools } from "./tools/tool_manager.js";
 import { createHistoryBufferForSession, History } from "@modules/history.js";
 import { Mask } from "@modules/mask.js";
@@ -11,6 +11,9 @@ import { ConfigContext } from "./ui/types.js";
 import config from "config.js";
 import { Database } from "library/@types/classes/databaseBuilder.js";
 import { LoftShape } from "./shapes/loft.js";
+import { SphereShape } from "./shapes/sphere.js";
+import { CuboidShape } from "./shapes/cuboid.js";
+import { CylinderShape } from "./shapes/cylinder.js";
 import { EventEmitter } from "library/classes/eventEmitter.js";
 
 const playerSessions: Map<string, PlayerSession> = new Map();
@@ -89,6 +92,11 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     public performanceMode = false;
 
     /**
+     * Whether additional selection and clipboard particles are shown.
+     */
+    public selectionInfo = config.defaultSelectionInfo;
+
+    /**
      * The amount of blocks that can be changed in one operation.
      */
     public changeLimit = config.defaultChangeLimit == -1 ? Infinity : config.defaultChangeLimit;
@@ -124,6 +132,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     private readonly lazyLoftDraw = everyCall(9);
 
     private clipboardBuffer?: RegionBuffer;
+    private copiedRegion?: { min: Vector; max: Vector; dimensionId: string; origin: Vector };
     private placementMode: "player" | "selection" = "player";
 
     constructor(player: Player) {
@@ -135,6 +144,7 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history = createHistoryBufferForSession(this);
 
         this.selection.visible = config.drawOutlines;
+        this.selectionInfo = this.getSelectionInfoDefault();
 
         if (!this.getTools().length) {
             this.bindTool("selection_wand", config.wandItem);
@@ -151,6 +161,28 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         }
     }
 
+    /**
+     * Returns the saved player preference, falling back to the world config.
+     */
+    public getSelectionInfoDefault() {
+        if (this.player.hasTag("wedit:defaultSelectionInfo_off")) return false;
+        if (this.player.hasTag("wedit:defaultSelectionInfo_on")) return true;
+        // Preserve preferences saved by the earlier combined debug/visuals implementation.
+        if (this.player.hasTag("wedit:debugDefault_sel_info_off")) return false;
+        if (this.player.hasTag("wedit:debugDefault_sel_info_on")) return true;
+        return config.defaultSelectionInfo;
+    }
+
+    /**
+     * Saves the default for future sessions, like ;sel -d.
+     */
+    public setSelectionInfoDefault(enabled: boolean) {
+        this.player.removeTag("wedit:debugDefault_sel_info_off");
+        this.player.removeTag("wedit:debugDefault_sel_info_on");
+        this.player.removeTag(`wedit:defaultSelectionInfo_${enabled ? "off" : "on"}`);
+        this.player.addTag(`wedit:defaultSelectionInfo_${enabled ? "on" : "off"}`);
+    }
+
     public set drawOutlines(val: boolean | "local") {
         this.selection.visible = val;
     }
@@ -163,6 +195,17 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         if (this.clipboardBuffer === region) return;
         this.deleteRegion(this.clipboardBuffer);
         this.clipboardBuffer = region;
+        this.copiedRegion = undefined;
+    }
+
+    public setCopiedRegion(buffer: RegionBuffer, min: Vector, max: Vector, dimensionId: string, origin: Vector) {
+        if (this.clipboardBuffer !== buffer) return;
+        this.copiedRegion = {
+            min: min.clone(),
+            max: max.clone(),
+            dimensionId,
+            origin: origin.clone(),
+        };
     }
 
     public get clipboard() {
@@ -334,16 +377,273 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
         this.history.clear();
     }
 
-    onTick() {
-        if (!this.selection.visible) return;
+    private drawSelectionCorners() {
+        const corners = new VectorSet();
+        this.selection.points.forEach((point, index) => {
+            const particle = index === 0 ? "wedit:debug_orange" : "wedit:debug_blue";
+            for (const x of [0, 1]) {
+                for (const y of [0, 1]) {
+                    for (const z of [0, 1]) {
+                        const corner = point.offset(x, y, z);
+                        if (corners.has(corner)) continue;
+                        corners.add(corner);
+                        try {
+                            this.player.spawnParticle(particle, corner);
+                        } catch {
+                            // A selection point may be outside the loaded chunks.
+                        }
+                    }
+                }
+            }
+        });
+        return corners;
+    }
 
-        // Draw Loft
-        if (this.loft) this.lazyLoftDraw(() => this.loft.draw(this.player, Vector.ZERO, this.selection.visible === "local"));
-        // Draw Selection
-        if (!this.selection.isEmpty) {
-            const [shape, loc] = this.selection.getShape() ?? [undefined, undefined];
-            if (shape) this.lazySelectionDraw(() => shape.draw(this.player, loc, this.selection.visible === "local"));
+    private drawSelectionLine(markers: VectorSet) {
+        // Mark the center of the entire selection.
+        const selectionShape = this.selection.isEmpty ? undefined : this.selection.getShape();
+        if (selectionShape) {
+            const [shape, loc] = selectionShape;
+            const [min, max] = shape.getRegion(loc);
+            const center = min.lerp(max, 0.5).offset(0.5, 0.5, 0.5);
+
+            if (!markers.has(center)) {
+                try {
+                    this.player.spawnParticle("wedit:debug_red", center);
+                    markers.add(center);
+                } catch {
+                    // The center may be outside the loaded chunks.
+                }
+            }
         }
+
+        const points = this.selection.points.filter((point) => point).map((point) => point.offset(0.5, 0.5, 0.5));
+        // Cylinders use three geometric red centers and three axes instead of
+        // the pos1-to-pos2 line. The orange/blue block corners still show both positions.
+        if (this.selection.visible && selectionShape?.[0] instanceof CylinderShape) {
+            const [shape, loc] = selectionShape;
+            const [min, max] = shape.getRegion(loc);
+            this.drawCylinderSelectionMarkers(min, max, points, markers);
+            return;
+        }
+        for (const point of points) {
+            if (markers.has(point)) continue;
+            try {
+                this.player.spawnParticle("wedit:debug_red", point);
+                markers.add(point);
+            } catch {
+                // The selection point may be outside the loaded chunks.
+            }
+        }
+        // Convex selections only need the initial connecting segment. Once
+        // there are two secondary points, keep the points and hull, not the lines.
+        if (this.selection.mode === "convex" && points.length >= 3) return;
+
+        // These shapes have complete geometric lines instead of an additional
+        // pos1-to-pos2 segment. Position markers above are still preserved.
+        if (this.selection.visible && selectionShape) {
+            const [shape, loc] = selectionShape;
+            if (shape instanceof SphereShape || shape instanceof CuboidShape) {
+                const [min, max] = shape.getRegion(loc);
+                this.drawSelectionDiagonals(min, max, shape instanceof SphereShape, points, markers);
+                return;
+            }
+        }
+        if (points.length < 2) return;
+
+        // Increase the spacing for long selections, while always drawing every segment endpoint.
+        const lengths = points.slice(1).map((point, index) => points[index].distanceTo(point));
+        const spacing = Math.max(0.5, lengths.reduce((total, length) => total + length, 0) / 255);
+        for (let index = 0; index < lengths.length; index++) {
+            const start = points[index];
+            const end = points[index + 1];
+            const steps = Math.ceil(lengths[index] / spacing);
+            // Red center markers already cover the segment endpoints.
+            for (let i = 1; i < steps; i++) {
+                const point = start.lerp(end, i / steps);
+                if (markers.has(point)) continue;
+                try {
+                    this.player.spawnParticle("wedit:debug_yellow", point);
+                } catch {
+                    // A point on the line may be outside the loaded chunks.
+                }
+            }
+        }
+    }
+
+    /** Draw sparse lines from the center to the boundary, without duplicating red markers or outer corners. */
+    private drawSelectionDiagonals(min: Vector, max: Vector, spherical: boolean, points: Vector[], markers: VectorSet) {
+        const outerMax = max.offset(1, 1, 1);
+        const center = min.lerp(outerMax, 0.5);
+        const ends: Vector[] = [];
+
+        if (spherical) {
+            // Three full diameters, each split into two halves at the red center.
+            ends.push(
+                new Vector(min.x, center.y, center.z),
+                new Vector(outerMax.x, center.y, center.z),
+                new Vector(center.x, min.y, center.z),
+                new Vector(center.x, outerMax.y, center.z),
+                new Vector(center.x, center.y, min.z),
+                new Vector(center.x, center.y, outerMax.z)
+            );
+        } else {
+            // Collapse one-block axes to the center plane, rather than drawing
+            // nearly overlapping diagonals on both sides of a flat selection.
+            // Three active axes: 4 diagonals; two: 2; one: 1; zero: none.
+            const xs = min.x === max.x ? [center.x] : [min.x, outerMax.x];
+            const ys = min.y === max.y ? [center.y] : [min.y, outerMax.y];
+            const zs = min.z === max.z ? [center.z] : [min.z, outerMax.z];
+            for (const x of xs) {
+                for (const y of ys) {
+                    for (const z of zs) {
+                        ends.push(new Vector(x, y, z));
+                    }
+                }
+            }
+        }
+
+        this.drawSelectionHalfLines(center, ends, points, markers);
+    }
+
+    private drawCylinderSelectionMarkers(min: Vector, max: Vector, points: Vector[], markers: VectorSet) {
+        // getRegion returns inclusive block bounds; the outline sits on the
+        // outside faces, with its X/Z center at the middle of the center block.
+        const outerMax = max.offset(1, 1, 1);
+        const center = min.lerp(outerMax, 0.5);
+        const bottom = new Vector(center.x, min.y, center.z);
+        const top = new Vector(center.x, outerMax.y, center.z);
+        for (const point of [bottom, top]) {
+            if (markers.has(point)) continue;
+            try {
+                this.player.spawnParticle("wedit:debug_red", point);
+                markers.add(point);
+            } catch {
+                // A center may be outside the loaded chunks.
+            }
+        }
+        this.drawSelectionHalfLines(
+            center,
+            [
+                bottom,
+                top,
+                new Vector(min.x, center.y, center.z),
+                new Vector(outerMax.x, center.y, center.z),
+                new Vector(center.x, center.y, min.z),
+                new Vector(center.x, center.y, outerMax.z),
+            ],
+            points,
+            markers
+        );
+    }
+
+    private drawSelectionHalfLines(center: Vector, ends: Vector[], points: Vector[], markers: VectorSet) {
+        for (const end of ends) {
+            const length = center.distanceTo(end);
+            if (!Number.isFinite(length) || length <= 0) continue;
+            // Two-block spacing, with a cap of 31 particles per half-line.
+            const spacing = Math.max(2, length / 32);
+            for (let distance = spacing; distance < length - 0.00001; distance += spacing) {
+                const point = center.lerp(end, distance / length);
+                // Leave the red center, pos1/pos2 and colored block corners unobscured.
+                if (markers.has(point) || points.some((position) => point.distanceTo(position) < 0.75)) continue;
+                try {
+                    this.player.spawnParticle("wedit:debug_yellow", point);
+                } catch {
+                    // A point on the line may be outside the loaded chunks.
+                }
+            }
+        }
+    }
+
+    private drawSelectionOrigin(origin: Vector, inset = 0) {
+        for (const x of [inset, 1 - inset]) {
+            for (const y of [inset, 1 - inset]) {
+                for (const z of [inset, 1 - inset]) {
+                    try {
+                        this.player.spawnParticle("wedit:debug_green", origin.offset(x, y, z));
+                    } catch {
+                        // The origin may be outside the loaded chunks.
+                    }
+                }
+            }
+        }
+    }
+
+    private drawPlacementOrigin() {
+        if (this.placementMode === "player") return;
+        const origin = this.selection.points[0];
+        if (!origin) return;
+        // Avoid drawing a second cube if the clipboard already marks this origin.
+        if (this.copiedRegion?.dimensionId === this.player.dimension.id && this.copiedRegion.origin.equals(origin)) return;
+        // Inset the live placement marker so it is distinguishable from pos1's corners.
+        this.drawSelectionOrigin(origin, 0.15);
+    }
+
+    private drawClipboardBounds() {
+        const bounds = this.copiedRegion;
+        if (!bounds || bounds.dimensionId !== this.player.dimension.id) return;
+
+        this.drawSelectionOrigin(bounds.origin);
+
+        const min = bounds.min;
+        const max = bounds.max.offset(1, 1, 1);
+        const size = Vector.sub(max, min);
+        const spacing = Math.max(0.75, (4 * (size.x + size.y + size.z)) / 192);
+        const particle = "wedit:debug_purple";
+        // Draw the eight corners once, then the interior of all twelve edges.
+        for (const x of [min.x, max.x]) {
+            for (const y of [min.y, max.y]) {
+                for (const z of [min.z, max.z]) {
+                    const corner = new Vector(x, y, z);
+                    try {
+                        this.player.spawnParticle(particle, corner);
+                    } catch {
+                        // The copied region may be outside the loaded chunks.
+                    }
+                    const ends = [] as Vector[];
+                    if (x === min.x) ends.push(new Vector(max.x, y, z));
+                    if (y === min.y) ends.push(new Vector(x, max.y, z));
+                    if (z === min.z) ends.push(new Vector(x, y, max.z));
+                    for (const end of ends) {
+                        const steps = Math.ceil(corner.distanceTo(end) / spacing);
+                        for (let i = 1; i < steps; i++) {
+                            try {
+                                this.player.spawnParticle(particle, corner.lerp(end, i / steps));
+                            } catch {
+                                // The copied region may be outside the loaded chunks.
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    onTick() {
+        const visible = this.selection.visible;
+        if (visible && this.loft) {
+            this.lazyLoftDraw(() => {
+                this.loft.outlineParticle = this.selectionInfo ? "wedit:debug_pink" : "wedit:selection_draw";
+                this.loft.draw(this.player, Vector.ZERO, visible === "local");
+            });
+        }
+        if (!visible && !this.selectionInfo) return;
+
+        this.lazySelectionDraw(() => {
+            const corners = this.selectionInfo ? this.drawSelectionCorners() : undefined;
+            if (this.selectionInfo) {
+                this.drawSelectionLine(corners);
+                this.drawClipboardBounds();
+                this.drawPlacementOrigin();
+            }
+            if (!visible || this.selection.isEmpty) return;
+            const selectionShape = this.selection.getShape();
+            if (selectionShape) {
+                const [shape, loc] = selectionShape;
+                shape.draw(this.player, loc, visible === "local", corners);
+            }
+        });
     }
 }
 
