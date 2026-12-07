@@ -5,29 +5,30 @@ import { Jobs } from "@modules/jobs.js";
 import { Mask } from "@modules/mask.js";
 import { CommandInfo, RawText, Vector, VectorSet } from "@notbeer-api";
 import { getWorldHeightLimits } from "../../util.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const distanceArgs: CommandInfo["usage"] = [
+const distanceArgs = [
     { name: "amount", type: "int", range: [1, null] },
-    { name: "direction", type: "Direction", default: new Cardinal() },
-];
+    { name: "direction", type: Cardinal, default: new Cardinal() },
+] as const satisfies NonNullable<CommandInfo["usage"]>;
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "smear",
     permission: "worldedit.region.smear",
     description: "commands.wedit:smear.description",
     usage: [
         { subName: "_outward", args: distanceArgs },
-        { subName: "_masked", args: [{ name: "mask", type: "Mask" }, ...distanceArgs] },
+        { subName: "_masked", args: [{ name: "mask", type: Mask }, ...distanceArgs] },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, player, args) {
+export const smearCommand = registerCommand(registerInformation, function* (session, args) {
+    const player = session.player;
     assertSelection(session);
-    const sourceMask = (args.get("mask") as Mask | undefined)?.withContext(session);
+    const sourceMask = (args.mask as Mask | undefined)?.withContext(session);
     const destinationMask = session.globalMask.withContext(session);
-    const direction = (args.get("direction") as Cardinal).getDirection(player);
-    const amount: number = args.get("amount");
+    const direction = (args.direction as Cardinal).getDirection(player);
+    const amount: number = args.amount;
     const [minY, maxY] = getWorldHeightLimits(player.dimension);
 
     const count = yield* Jobs.run(session, 2, function* () {

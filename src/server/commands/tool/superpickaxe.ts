@@ -1,7 +1,6 @@
-import { CommandInfo } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "superpickaxe",
     permission: "worldedit.superpickaxe",
     description: "commands.wedit:superpickaxe.description",
@@ -12,17 +11,17 @@ const registerInformation: CommandInfo = {
         { subName: "recursive", args: [{ name: "range", type: "int", range: [0, 5] }] },
         { subName: "_" },
     ],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
-    if (args.has("single")) {
+export const superpickaxeCommand = registerCommand(registerInformation, function (session, args) {
+    if (args.single) {
         session.superPickaxe.mode = "single";
-    } else if (args.has("area")) {
+    } else if (args.area) {
         session.superPickaxe.mode = "area";
-        session.superPickaxe.range = args.get("range");
-    } else if (args.has("recursive")) {
+        session.superPickaxe.range = args.range;
+    } else if (args.recursive) {
         session.superPickaxe.mode = "recursive";
-        session.superPickaxe.range = args.get("range");
+        session.superPickaxe.range = args.range;
     } else {
         const enabled = (session.superPickaxe.enabled = !session.superPickaxe.enabled);
         return "commands.wedit:superpickaxe." + (enabled ? "enabled" : "disabled");
