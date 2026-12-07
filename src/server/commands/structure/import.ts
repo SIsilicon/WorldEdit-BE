@@ -1,15 +1,15 @@
 import { PlayerUtil } from "@modules/player_util.js";
 import { RegionBuffer } from "@modules/region_buffer.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
+import { RawText, Vector } from "@notbeer-api";
 import { Player, world } from "@minecraft/server";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "import",
     permission: "worldedit.structure.import",
     description: "commands.wedit:import.description",
     usage: [{ name: "name", type: "string" }],
-};
+});
 
 function readMetaData(name: string, player: Player) {
     if (!name.includes(":")) name = "mystructure:" + name;
@@ -49,9 +49,9 @@ export function importStructure(name: string, player: Player) {
     return { buffer, metadata };
 }
 
-registerCommand(registerInformation, function (session, builder, args) {
-    const name: string = args.get("name");
-    const { buffer, metadata } = importStructure(name, builder);
+export const importCommand = registerCommand(registerInformation, function (session, args) {
+    const name: string = args.name;
+    const { buffer, metadata } = importStructure(name, session.player);
 
     session.clipboard = buffer;
     session.clipboardTransform = {
@@ -60,5 +60,5 @@ registerCommand(registerInformation, function (session, builder, args) {
         scale: Vector.ONE,
     };
 
-    return RawText.translate("commands.wedit:import.explain").with(args.get("name"));
+    return RawText.translate("commands.wedit:import.explain").with(args.name);
 });
