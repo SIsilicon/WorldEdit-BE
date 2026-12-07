@@ -1,12 +1,11 @@
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { VERSION } from "config.js";
 import { PlayerSession } from "../../sessions.js";
 import { Jobs } from "@modules/jobs.js";
 import { printLocation } from "../../util.js";
 import { RawText } from "@notbeer-api";
-import { CommandInfo } from "@notbeer-api";
 
-const debugToggleArgs = [{ flag: "d" }, { subName: "info" }, { subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }];
+const debugToggleArgs = [{ flag: "d" }, { subName: "info" }, { subName: "on" }, { subName: "off" }, { subName: "_toggle", args: [] }] as const;
 
 function debugInfo(session: PlayerSession) {
     const selection = session.selection;
@@ -43,29 +42,29 @@ function debugInfo(session: PlayerSession) {
     return RawText.text(lines.join("\n"));
 }
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "worldedit",
     description: "commands.wedit:worldedit.description",
     usage: [{ subName: "version" }, { subName: "perf" }, { subName: "debug", args: debugToggleArgs }, { subName: "app" }],
     aliases: ["we"],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
-    if (args.has("version")) {
+export const worldeditCommand = registerCommand(registerInformation, function (session, args) {
+    if (args.version) {
         return RawText.translate("commands.wedit:worldedit.version").with(VERSION);
-    } else if (args.has("perf")) {
+    } else if (args.perf) {
         session.performanceMode = !session.performanceMode;
         return RawText.translate(`commands.wedit:worldedit.perf.${session.performanceMode ? "enabled" : "disabled"}`);
-    } else if (args.has("debug")) {
-        if (args.has("info")) {
-            if (args.has("d")) throw RawText.translate("commands.generic.wedit:invalidFlag").with("d");
+    } else if (args.debug) {
+        if (args.info) {
+            if (args.d) throw RawText.translate("commands.generic.wedit:invalidFlag").with("d");
             return debugInfo(session);
         }
-        session.debugChat = args.has("on") || (!args.has("off") && !session.debugChat);
-        if (args.has("d")) session.setDebugDefault(session.debugChat);
+        session.debugChat = args.on || (!args.off && !session.debugChat);
+        if (args.d) session.setDebugDefault(session.debugChat);
         const result = RawText.translate(`commands.wedit:worldedit.debug.${session.debugChat ? "enabled" : "disabled"}`);
-        return args.has("d") ? result.append("text", " (Saved as default)") : result;
-    } else if (args.has("app")) {
+        return args.d ? result.append("text", " (Saved as default)") : result;
+    } else if (args.app) {
         return RawText.text("https://github.com/8Crafter-Studios/Bedrock-World-Editor");
     }
     return "";

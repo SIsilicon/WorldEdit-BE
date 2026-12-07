@@ -1,26 +1,25 @@
 import { assertSelection } from "@modules/assert.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, regionBounds } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, regionBounds } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Jobs } from "@modules/jobs.js";
 import { balloonPath, plotCurve } from "./paths_func.js";
 import config from "config.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "curve",
     permission: "worldedit.region.curve",
     description: "commands.wedit:curve.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { name: "thickness", type: "int", range: [0, config.maxBrushRadius], default: 0 },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const curveCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
     if (session.selection.mode != "convex") throw "commands.wedit:curve.invalidType";
-    if (args.get("_using_item") && session.globalPattern.empty()) throw "worldEdit.selectionFill.noPattern";
-    const thickness = <number>args.get("thickness");
+    const thickness = args.thickness;
 
     const points = session.selection.points;
     let count: number;
@@ -32,7 +31,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
             const curveSamples = yield* plotCurve(points);
             const blocks = yield* balloonPath(curveSamples, thickness);
             const [start, end] = regionBounds(blocks);
-            const pattern = (<Pattern>(args.get("_using_item") ? session.globalPattern : args.get("pattern"))).withContext(session, [start, end], {
+            const pattern = args.pattern.withContext(session, [start, end], {
                 strokePoints: Array.from(curveSamples),
                 gradientRadius: thickness,
             });

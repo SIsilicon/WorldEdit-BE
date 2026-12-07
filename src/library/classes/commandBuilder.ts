@@ -11,9 +11,11 @@ import {
     commandSyntaxError,
     argParseResult,
     commandNum,
+    commandInput,
+    commandOutputOptions,
 } from "../@types/classes/CommandBuilder";
 import { Player as playerHandler } from "./playerBuilder.js";
-import { contentLog, RawText, Thread } from "../utils/index.js";
+import { contentLog, RawText } from "../utils/index.js";
 import { EventEmitter } from "./eventEmitter.js";
 
 export class CustomArgType {
@@ -28,6 +30,17 @@ export class CommandPosition implements CustomArgType {
     xRelative = true;
     yRelative = true;
     zRelative = true;
+
+    static fromAbsolute(position: Vector3) {
+        const result = new CommandPosition();
+        result.x = position.x;
+        result.y = position.y;
+        result.z = position.z;
+        result.xRelative = false;
+        result.yRelative = false;
+        result.zRelative = false;
+        return result;
+    }
 
     clone() {
         const pos = new CommandPosition();
@@ -56,7 +69,7 @@ export class CommandPosition implements CustomArgType {
         const pos = new CommandPosition();
         for (let i = 0; i < (is3d ? 3 : 2); i++) {
             let arg = args[index];
-            if (!args) {
+            if (!arg) {
                 const err: commandSyntaxError = {
                     isSyntaxError: true,
                     stack: contentLog.stack(),
@@ -97,27 +110,93 @@ export class CommandBuilder extends EventEmitter<{
 }> {
     public prefix: string = configuration.prefix;
     private _registrationInformation: Array<storedRegisterInformation> = [];
-    private customArgTypes: Map<string, typeof CustomArgType> = new Map();
 
     /**
-     * Register a command with a callback
-     * @param {registerInformation} register An object of information needed to register the custom command
-     * @param {(data: ChatSendBeforeEvent, args: Array<string>) => void}callback Code you want to execute when the command is executed
-     * @example import { Server } from "../../Minecraft";
-     *  const server = new Server();
-     *  server.commands.register({ name: 'ping' }, (data, args) => {
-     *  server.broadcast('Pong!', player.nameTag);
-     * });
+     * Register a command and return a typed function for invoking it with argument values and optional output settings.
+     * Direct calls are not emitted as text-command events.
      */
-    register(register: registerInformation, callback: storedRegisterInformation["callback"]): void {
-        this._registrationInformation.push({
+    register<TUsage extends commandArgList>(register: registerInformation<TUsage>, callback: storedRegisterInformation["callback"]) {
+        const registration: storedRegisterInformation = {
             name: register.name.toLowerCase(),
             aliases: register.aliases ? register.aliases.map((v) => v.toLowerCase()) : null,
             description: register.description,
             usage: register.usage ?? ([] as commandArgList),
             permission: register.permission,
             callback,
-        });
+        };
+        const keys = new Set<string>();
+        const collectKeys = (usage: commandArgList) => {
+            for (const def of usage ?? []) {
+                if ("subName" in def) {
+                    keys.add(def.subName);
+                    collectKeys(def.args);
+                } else {
+                    keys.add("flag" in def ? def.flag : def.name);
+                }
+            }
+        };
+        collectKeys(registration.usage);
+        this._registrationInformation.push(registration);
+
+        return (player: Player, input: commandInput<TUsage>, options?: commandOutputOptions) => {
+            if (registration.permission && !playerHandler.hasPermission(player, registration.permission)) throw RawText.translate("commands.generic.wedit:noPermission");
+            const args: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(input)) {
+                if (keys.has(key)) args[key] = value;
+                else throw new Error(`Unknown command argument: ${key}`);
+            }
+            const applyDefaults = (usage: commandArgList) => {
+                for (let i = 0; i < (usage?.length ?? 0); i++) {
+                    const def = usage[i];
+                    if ("subName" in def) {
+                        const branches: commandSubDef[] = [];
+                        while (i < usage.length && "subName" in usage[i]) branches.push(usage[i++] as commandSubDef);
+                        i--;
+                        const explicit = branches.filter((branch) => args[branch.subName] === true);
+                        let selected = explicit[0];
+                        if (explicit.length > 1) {
+                            const containsSubcommand = (items: commandArgList, name: string): boolean =>
+                                (items ?? []).some((item) => "subName" in item && (item.subName === name || containsSubcommand(item.args, name)));
+                            const parents = explicit.filter((branch) => explicit.every((other) => other === branch || containsSubcommand(branch.args, other.subName)));
+                            if (parents.length !== 1) throw new Error("Multiple command subcommands selected");
+                            selected = parents[0];
+                        }
+                        if (!selected) {
+                            const branchKeys = branches.map((branch) => new Set((branch.args ?? []).filter((item) => "name" in item && !("flag" in item)).map((item) => (<commandArg>item).name)));
+                            const parentKeys = new Set(usage.filter((item) => "name" in item && !("flag" in item) && !("subName" in item)).map((item) => (<commandArg>item).name));
+                            const provided = new Set([...branchKeys.flatMap((set) => [...set])].filter((key) => args[key] !== undefined && !parentKeys.has(key)));
+                            const matches = branches.filter((branch, index) => {
+                                if (!branch.subName.startsWith("_")) return false;
+                                if ([...provided].some((key) => !branchKeys[index].has(key))) return false;
+                                return (branch.args ?? []).every((item) => !("name" in item) || "flag" in item || item.default !== undefined || args[item.name] !== undefined);
+                            });
+                            if (!matches.length) throw new Error("Missing required command subcommand or arguments");
+                            if (matches.length > 1 && provided.size) throw new Error("Ambiguous command subcommand; specify the branch explicitly");
+                            selected = matches[0];
+                            args[selected.subName] = true;
+                        }
+                        if (selected.permission && !playerHandler.hasPermission(player, selected.permission)) throw RawText.translate("commands.generic.wedit:noPermission");
+                        applyDefaults(selected.args);
+                    } else if (!("flag" in def)) {
+                        if (args[def.name] === undefined) {
+                            if (def.default === undefined) throw new Error(`Missing required command argument: ${def.name}`);
+                            args[def.name] = def.default.clone?.() ?? def.default;
+                        }
+                        if (def.type === "int" || def.type === "float") {
+                            const value = args[def.name];
+                            if (typeof value !== "number" || !Number.isFinite(value) || (def.type === "int" && !Number.isInteger(value))) {
+                                throw RawText.translate("commands.generic.num.invalid").with(`${value}`);
+                            }
+                            const range = (<commandNum>def).range;
+                            if (range && value < (range[0] ?? -Infinity)) throw RawText.translate("commands.generic.wedit:tooSmall").with(value).with(range[0]);
+                            if (range && value > (range[1] ?? Infinity)) throw RawText.translate("commands.generic.wedit:tooBig").with(value).with(range[1]);
+                        }
+                    }
+                }
+            };
+            applyDefaults(registration.usage);
+            return registration.callback(player, `${this.prefix}${registration.name}`, args, options);
+        };
     }
     /**
      * Get a list of registered commands
@@ -157,10 +236,6 @@ export class CommandBuilder extends EventEmitter<{
         return register;
     }
 
-    addCustomArgType(name: string, argType: typeof CustomArgType) {
-        this.customArgTypes.set(name, argType);
-    }
-
     printCommandArguments(name: string, player?: Player): Array<string> {
         const register = this.getRegistration(name);
         if (!register) return;
@@ -193,14 +268,15 @@ export class CommandBuilder extends EventEmitter<{
 
                     flagText += arg.flag;
                     if (arg.name) {
-                        text.push(flagText + ` <${arg.name}: ${arg.type}>]`);
+                        const typeName = typeof arg.type === "string" ? arg.type : (arg.type?.name ?? "");
+                        text.push(flagText + ` <${arg.name}: ${typeName}>]`);
                         flagText = null;
                     }
                 } else {
                     let argText = arg.default ? "[" : "<";
                     argText += arg.name + ": ";
                     if ("range" in arg && typeof arg.range[0] == "number" && typeof arg.range[1] == "number") argText += arg.range[0] + ".." + arg.range[1];
-                    else argText += arg.type;
+                    else argText += typeof arg.type === "string" ? arg.type : arg.type.name;
 
                     text.push(argText + (arg.default ? "]" : ">"));
                 }
@@ -226,17 +302,26 @@ export class CommandBuilder extends EventEmitter<{
         return usages;
     }
 
-    parseArgs(comnand: string, args: Array<string>): Map<string, any> {
-        const result = new Map<string, any>();
-        const argDefs = this.getRegistration(comnand)?.usage;
+    parseArgs(command: string, args: Array<string>): Record<string, unknown> {
+        const result: Record<string, unknown> = {};
+        const argDefs = this.getRegistration(command)?.usage;
         if (argDefs == undefined) return;
 
-        const processArg = (idx: number, def: commandArg, result: Map<string, any>) => {
+        const processArg = (idx: number, def: commandArg, result: Record<string, unknown>) => {
             let type = def.type;
             let value: unknown;
-            if (type.endsWith("...")) type = type.replace("...", "");
+            if (typeof type === "string" && type.endsWith("...")) type = type.replace("...", "");
 
-            if (type === "int" || type === "float") {
+            if (typeof type === "function") {
+                try {
+                    const parse = type.parseArgs(args, idx);
+                    idx = parse.argIndex;
+                    value = parse.result;
+                } catch (error) {
+                    if (error.isSyntaxError) error.idx = idx;
+                    throw error;
+                }
+            } else if (type === "int" || type === "float") {
                 const val = (type === "int" ? parseInt : parseFloat)(args[idx]);
                 if (val != val || isNaN(val)) throw RawText.translate("commands.generic.num.invalid").with(args[idx]);
 
@@ -266,29 +351,20 @@ export class CommandBuilder extends EventEmitter<{
                 value = cmdBaseInfo.name;
             } else if (type == "string") {
                 value = args[idx++];
-            } else if (this.customArgTypes.has(type)) {
-                try {
-                    const parse = this.customArgTypes.get(type).parseArgs(args, idx);
-                    idx = parse.argIndex;
-                    value = parse.result;
-                } catch (error) {
-                    if (error.isSyntaxError) error.idx = idx;
-                    throw error;
-                }
             } else {
                 throw `Unknown argument type: ${type}`;
             }
 
-            if (def.type.endsWith("...")) {
-                if (!result.has(def.name)) result.set(def.name, []);
-                (result.get(def.name) as Array<unknown>).push(value);
+            if (typeof def.type === "string" && def.type.endsWith("...")) {
+                if (!Object.prototype.hasOwnProperty.call(result, def.name)) result[def.name] = [];
+                (result[def.name] as Array<unknown>).push(value);
             } else {
-                result.set(def.name, value);
+                result[def.name] = value;
             }
             return idx;
         };
 
-        const processList = (currIdx: number, argDefs: commandArgList, result: Map<string, any>, flagDefs?: Map<string, commandFlag>) => {
+        const processList = (currIdx: number, argDefs: commandArgList, result: Record<string, unknown>, flagDefs?: Map<string, commandFlag>) => {
             let defIdx = 0;
             let hasNamedSubCmd = false;
             let invalidFlags: string[] = [];
@@ -313,7 +389,7 @@ export class CommandBuilder extends EventEmitter<{
                             hasNamedSubCmd = true;
                             if (argDef.subName == arg) {
                                 idx = processList(idx + 1, argDef.args, result, flagDefs);
-                                result.set(argDef.subName, true);
+                                result[argDef.subName] = true;
                                 processed = true;
                                 unnamedSubs = [];
                             }
@@ -336,13 +412,13 @@ export class CommandBuilder extends EventEmitter<{
                 const fails: Array<string> = [];
                 for (const sub of unnamedSubs) {
                     try {
-                        const subResult = new Map<string, any>();
+                        const subResult: Record<string, unknown> = {};
                         idx = processList(i, sub.args, subResult, flagDefs);
-                        result.set(sub.subName, true);
-                        subResult.forEach((v, k) => result.set(k, v));
+                        result[sub.subName] = true;
+                        Object.assign(result, subResult);
                         invalidFlags.forEach((f, i) => {
                             if (sub.args.map((argDef) => ("flag" in argDef ? argDef.flag : null)).includes(f)) {
-                                result.set(f, true);
+                                result[f] = true;
                                 invalidFlags[i] = "";
                             }
                         });
@@ -369,18 +445,19 @@ export class CommandBuilder extends EventEmitter<{
                     for (const f of arg) {
                         if (f == "-") continue;
                         if (flagDefs.has(f)) {
-                            result.set(f, true);
                             const argDef = flagDefs.get(f);
                             if (argDef.type != undefined) {
                                 i =
                                     processArg(
                                         i + 1,
                                         {
-                                            name: argDef.flag + "-" + argDef.name,
+                                            name: argDef.flag,
                                             type: argDef.type,
                                         },
                                         result
                                     ) - 1;
+                            } else {
+                                result[f] = true;
                             }
                         } else {
                             invalidFlags.push(f);
@@ -401,7 +478,7 @@ export class CommandBuilder extends EventEmitter<{
                 // Leftover arguments
                 if (!argDef) {
                     const lastArg = argDefs[argDefs.length - 1] as commandArg;
-                    if (lastArg?.type?.endsWith("...")) {
+                    if (typeof lastArg?.type === "string" && lastArg.type.endsWith("...")) {
                         argDef = lastArg;
                     } else {
                         const err: commandSyntaxError = {
@@ -427,7 +504,7 @@ export class CommandBuilder extends EventEmitter<{
                 if (!("flag" in argDef)) {
                     if ("type" in argDef && argDef?.default != undefined && !("subName" in argDef)) {
                         const def = argDef.default.clone?.() ?? argDef.default;
-                        result.set(argDef.name, def);
+                        result[argDef.name] = def;
                     } else if ("subName" in argDef) {
                         processSubCmd(i, "");
                     } else {
@@ -454,21 +531,17 @@ export class CommandBuilder extends EventEmitter<{
         return result;
     }
 
-    callCommand(player: Player, command: string, args: Array<string> | string = [], options?: { noCallback?: boolean }) {
+    /**
+     * Tokenize and validate a command without invoking its callback or emitting an event.
+     */
+    parseCommand(player: Player, command: string, args: Array<string> | string = []) {
         function regexIndexOf(text: string, re: RegExp, index: number) {
             const i = text.slice(index).search(re);
             return i == -1 ? -1 : i + index;
         }
 
-        const getCommand = Command.getAllRegistration().some((element) => element.name === command || (element.aliases && element.aliases.includes(command)));
-
-        if (!getCommand) {
-            const error = RawText.translate("commands.generic.unknown").with(`${command}`);
-            const commandArgs = typeof args === "string" ? args.trim().split(/\s+/).filter(Boolean) : args;
-
-            this.emit("commandError", player, command, commandArgs, error);
-            throw error;
-        }
+        const registration = this.getAllRegistration().find((element) => element.name === command || element.aliases?.includes(command));
+        if (!registration) throw RawText.translate("commands.generic.unknown").with(`${command}`);
 
         let msg = "";
         const offsets: Array<number> = [];
@@ -510,43 +583,55 @@ export class CommandBuilder extends EventEmitter<{
         offsets.forEach((v, i) => (offsets[i] = v + this.prefix.length + command.length + 1));
         msg = this.prefix + command + " " + msg;
 
-        for (const element of Command.getAllRegistration()) {
-            if (!(element.name == command || element.aliases?.includes(command))) continue;
+        try {
+            if (registration.permission && !playerHandler.hasPermission(player, registration.permission)) throw RawText.translate("commands.generic.wedit:noPermission");
+            const parsedArgs = this.parseArgs(command, args);
+            return { registration, msg, args, parsedArgs, offsets };
+        } catch (e) {
+            this.throwCommandError(e, msg, args, offsets);
+        }
+    }
 
-            /**
-             * Registration callback
-             */
-            let result;
+    /**
+     * Parse and run a command.
+     */
+    callCommand(player: Player, command: string, args: Array<string> | string = []) {
+        let commandArgs = typeof args === "string" ? args.trim().split(/\s+/).filter(Boolean) : args;
+        try {
+            const parsed = this.parseCommand(player, command, args);
+            commandArgs = parsed.args;
             try {
-                if (element.permission && !playerHandler.hasPermission(player, element.permission)) throw RawText.translate("commands.generic.wedit:noPermission");
-                const parsedArgs = this.parseArgs(command, args);
-                result = options?.noCallback ? new Thread() : element.callback(player, msg, parsedArgs);
-                this.emit("runCommand", player, command, args, result);
+                const result = parsed.registration.callback(player, parsed.msg, parsed.parsedArgs);
+                this.emit("runCommand", player, command, parsed.args, result);
+                return result;
             } catch (e) {
-                let error: RawText;
-
-                if (e.isSyntaxError) {
-                    if (e.idx == -1 || e.idx >= args.length) {
-                        error = RawText.translate("commands.generic.syntax").with(msg).with("").with("");
-                    } else {
-                        let start = offsets[e.idx];
-                        if (e.start) start += e.start;
-
-                        let end = start + args[e.idx].length;
-                        if (e.end) end = start + e.end;
-
-                        error = RawText.translate("commands.generic.syntax").with(msg.slice(0, start)).with(msg.slice(start, end)).with(msg.slice(end));
-                    }
-                } else if (e instanceof RawText) {
-                    error = e;
-                } else {
-                    contentLog.error(e, e.stack);
-                    error = RawText.text(e);
-                }
-
-                throw error;
+                this.throwCommandError(e, parsed.msg, parsed.args, parsed.offsets);
             }
-            return result;
+        } catch (e) {
+            const error = e instanceof RawText ? e : RawText.text(e);
+            this.emit("commandError", player, command, commandArgs, error);
+            throw error;
+        }
+    }
+
+    private throwCommandError(e: any, msg: string, args: string[], offsets: number[]): never {
+        if (e.isSyntaxError) {
+            if (e.idx == -1 || e.idx >= args.length) {
+                throw RawText.translate("commands.generic.syntax").with(msg).with("").with("");
+            } else {
+                let start = offsets[e.idx];
+                if (e.start) start += e.start;
+                let end = start + args[e.idx].length;
+                if (e.end) end = start + e.end;
+                throw RawText.translate("commands.generic.syntax").with(msg.slice(0, start)).with(msg.slice(start, end)).with(msg.slice(end));
+            }
+        } else {
+            if (e instanceof RawText) {
+                throw e;
+            } else {
+                contentLog.error(e, e.stack);
+                throw RawText.text(e);
+            }
         }
     }
 }
