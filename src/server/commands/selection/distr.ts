@@ -1,20 +1,20 @@
 import { assertClipboard, assertSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { BlockPermutation } from "@minecraft/server";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "distr",
     description: "commands.wedit:distr.description",
     permission: "worldedit.analysis.distr",
     usage: [{ flag: "c" }, { flag: "d" }],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const distrCommand = registerCommand(registerInformation, function* (session, args) {
     let total: number;
     const counts: Map<string, number> = new Map();
-    const getStates = args.has("d");
+    const getStates = args.d;
 
     yield* Jobs.run(session, 1, function* () {
         yield Jobs.nextStep("commands.wedit:distr.analysing");
@@ -29,7 +29,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
             counts.set(id, (counts.get(id) ?? 0) + 1);
         };
 
-        if (args.has("c")) {
+        if (args.c) {
             assertClipboard(session);
             total = session.clipboard.getVolume();
             const clipboard = session.clipboard;

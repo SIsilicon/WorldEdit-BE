@@ -1,19 +1,19 @@
 import { BlockPermutation } from "@minecraft/server";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { fluidLookPositions } from "./drain.js";
 import { floodFill } from "./floodfill_func.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "fixlava",
     permission: "worldedit.utility.fixlava",
     description: "commands.wedit:fixlava.description",
     usage: [{ name: "radius", type: "float" }],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const dimension = builder.dimension;
+export const fixlavaCommand = registerCommand(registerInformation, function* (session, { radius }) {
+    const dimension = session.player.dimension;
     const playerBlock = session.getPlacementPosition();
     let fixlavaStart: Vector | undefined;
     for (const offset of fluidLookPositions) {
@@ -31,7 +31,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         yield Jobs.nextStep("commands.wedit:fixlava.fixing");
         yield Jobs.setProgress(-1);
 
-        const blocks = yield* floodFill(fixlavaStart, args.get("radius"), (ctx) => !!ctx.nextBlock.typeId.match("lava"));
+        const blocks = yield* floodFill(fixlavaStart, radius, (ctx) => !!ctx.nextBlock.typeId.match("lava"));
 
         if (!blocks.size) return blocks;
 
