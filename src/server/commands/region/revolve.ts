@@ -1,12 +1,13 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, Matrix, RawText, regionBounds, regionOffset, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { Matrix, RawText, regionBounds, regionOffset, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { copy } from "../clipboard/copy.js";
 import { RegionBuffer } from "@modules/region_buffer.js";
 import { Cardinal } from "@modules/directions.js";
+import { Mask } from "@modules/mask.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "revolve",
     permission: "worldedit.region.revolve",
     description: "commands.wedit:revolve.description",
@@ -18,23 +19,24 @@ const registerInformation: CommandInfo = {
         { name: "start", type: "float", default: 0 },
         { name: "end", type: "float", default: 360 },
         { name: "heightDiff", type: "int", default: 0 },
-        { flag: "d", name: "direction", type: "Direction" },
-        { flag: "m", name: "mask", type: "Mask" },
+        { flag: "d", name: "direction", type: Cardinal },
+        { flag: "m", name: "mask", type: Mask },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const revolveCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
-    const amount = args.get("count");
-    const dir = (<Cardinal>args.get("d-direction"))?.getDirection(builder) ?? Vector.UP;
+    const player = session.player;
+    const amount = args.count;
+    const dir = args.d?.getDirection(player) ?? Vector.UP;
     const [start, end] = session.selection.getRange();
     const center = Vector.add(start, Vector.add(end, 1.0)).mul(0.5);
-    const heightDiff = args.get("heightDiff");
-    const [startRotation, endRotation] = [args.get("start"), args.get("end")];
-    const rotatingStructure = !args.has("r");
+    const heightDiff = args.heightDiff;
+    const [startRotation, endRotation] = [args.start, args.end];
+    const rotatingStructure = !args.r;
     const origin = session.getPlacementPosition().add(0.5);
     const offset = start.sub(origin);
-    const dim = builder.dimension;
+    const dim = player.dimension;
 
     const loads: [position: Vector, rotation: Vector][] = [];
     const points: Vector[] = [];
@@ -72,7 +74,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
                 count += tempRevolve.getVolume();
             }
 
-            if (args.has("s")) {
+            if (args.s) {
                 history.trackSelection(record);
                 session.selection.set(0, points[points.length - 2]);
                 session.selection.set(1, points[points.length - 1]);

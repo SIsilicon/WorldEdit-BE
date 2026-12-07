@@ -82,7 +82,7 @@ async function replayRecording(player: Player, filename: string) {
     for (const op of operations) {
         player.teleport(op.position, { rotation: op.rotation });
         const thread = Server.command.callCommand(player, op.command, op.args);
-        while (thread.isActive()) await sleep(1);
+        while (thread.isActive) await sleep(1);
     }
 }
 

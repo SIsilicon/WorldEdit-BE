@@ -1,18 +1,19 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { getCommandFunc, registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { runPyramid } from "./pyramid.js";
+import { Pattern } from "@modules/pattern.js";
+import { Cardinal } from "@modules/directions.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "hpyramid",
     permission: "worldedit.generation.pyramid",
     description: "commands.wedit:hpyramid.description",
     usage: [
-        { flag: "d", name: "direction", type: "Direction" },
-        { name: "pattern", type: "Pattern" },
+        { flag: "d", name: "direction", type: Cardinal },
+        { name: "pattern", type: Pattern },
         { name: "size", type: "int", range: [1, null] },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    args.set("h", true);
-    return yield* getCommandFunc("pyramid")(session, builder, args) as Generator<unknown, RawText | string>;
+export const hpyramidCommand = registerCommand(registerInformation, function* (session, args) {
+    return yield* runPyramid(session, { ...args, h: true });
 });
