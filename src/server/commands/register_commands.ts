@@ -1,7 +1,7 @@
 import { CommandInfo, Server, Thread, Timer, RawText, contentLog } from "@notbeer-api";
 import { getSession, hasSession, PlayerSession } from "../sessions.js";
 import { print, printerr } from "../util.js";
-import { Player } from "@minecraft/server";
+import { Player, system } from "@minecraft/server";
 import { UnloadedChunksError } from "@modules/assert.js";
 import type { commandArguments, commandArgList } from "library/@types/classes/CommandBuilder.js";
 
@@ -61,3 +61,47 @@ export function registerCommand<const TUsage extends commandArgList = []>(regist
 export function getCommandInfo(command: string) {
     return Server.command.getRegistration(command);
 }
+
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    if (event.id !== "wedit:command") {
+        return;
+    }
+
+    const player = event.sourceEntity;
+
+    if (!(player instanceof Player)) {
+        return;
+    }
+
+    let message = event.message.trim();
+
+    if (!message) {
+        return;
+    }
+
+    const prefix = Server.command.prefix;
+
+    if (message.startsWith(prefix)) {
+        message = message.slice(prefix.length);
+    }
+
+    message = message.trimStart();
+
+    if (!message) {
+        return;
+    }
+
+    const separator = message.search(/\s/);
+
+    const command = separator === -1 ? message : message.slice(0, separator);
+
+    const args = separator === -1 ? "" : message.slice(separator + 1);
+
+    try {
+        Server.command.callCommand(player, command.toLowerCase(), args);
+    } catch (e) {
+        const errMsg = e.message ? RawText.text(`${e.name}: `).append("translate", e.message) : e;
+
+        printerr(errMsg, player, false);
+    }
+});
