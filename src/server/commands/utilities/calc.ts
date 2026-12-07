@@ -13,7 +13,7 @@ const registerInformation = defineCommandInfo({
 export const calcCommand = registerCommand(registerInformation, function (session, { expr }) {
     const exprString = expr.toJSON();
     try {
-        return `${exprString} = ${expr.compile([])()}`;
+        return `${exprString} = ${expr.compile()()}`;
     } catch (error) {
         throw RawText.translate("commands.wedit:calc.invalid").with(exprString);
     }

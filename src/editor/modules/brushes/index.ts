@@ -132,7 +132,7 @@ export class BrushPainterModule extends EditorModule {
     }
 
     private beginPainting() {
-        if (getEditorBrushManager(this.session).isBrushPaintBusy() || this.session.extensionContext.transactionManager.isBusy()) {
+        if (getEditorBrushManager(this.session).isBrushPaintBusy() || this.worldedit.history.isRecording()) {
             this.session.log.warning(`Brush already active`);
             return;
         }

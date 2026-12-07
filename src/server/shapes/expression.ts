@@ -67,25 +67,11 @@ export class ExpressionShape extends Shape {
     }
 
     protected inShape(relLoc: Vector, genVars: shapeGenVars) {
-        const getBlock = (offX: number, offY: number, offZ: number) => {
-            const coords = [
-                ((relLoc.x + offX) / Math.max(this.size.x - 1, 1)) * 2.0 - 1.0,
-                ((relLoc.y + offY) / Math.max(this.size.y - 1, 1)) * 2.0 - 1.0,
-                ((relLoc.z + offZ) / Math.max(this.size.z - 1, 1)) * 2.0 - 1.0,
-            ];
-            const val = genVars.func(coords[0], coords[1], coords[2]);
-            return val == true || val > 0;
-        };
-
-        const block = getBlock(0, 0, 0);
-        if (genVars.hollow && block) {
-            let neighbourCount = 0;
-            for (const offset of genVars.neighbourOffsets) {
-                neighbourCount += getBlock(...(offset as [number, number, number])) ? 1 : 0;
-            }
-            return neighbourCount == 6 ? false : block;
-        } else {
-            return block;
-        }
+        const val = genVars.func({
+            x: (relLoc.x / Math.max(this.size.x - 1, 1)) * 2.0 - 1.0,
+            y: (relLoc.y / Math.max(this.size.y - 1, 1)) * 2.0 - 1.0,
+            z: (relLoc.z / Math.max(this.size.z - 1, 1)) * 2.0 - 1.0,
+        });
+        return val > 0;
     }
 }

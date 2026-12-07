@@ -171,7 +171,8 @@ const buildArgs = {
                 for (const [alias, paths] of Object.entries(modulePaths)) {
                     // Remove trailing /* from alias and path if present
                     const aliasPattern = alias.replace(/\/\*$/, "");
-                    const target = paths[0].replace(/\/\*$/, "");
+                    if (aliasPattern === "*") continue;
+                    const target = path.relative(srcDir, path.resolve(paths[0].replace(/\/\*$/, ""))).replace(/\\/g, "/");
                     // Replace both import and require statements
                     const importRegex = new RegExp(`(['"\`])${aliasPattern}(\\/[^'"\`]*)?\\1`, "g");
                     contents = contents.replace(importRegex, (match, quote, subPath = "") => {
