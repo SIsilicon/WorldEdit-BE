@@ -1,17 +1,17 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { PlayerUtil } from "@modules/player_util.js";
-import { CommandInfo, RawText, regionSize, Server, Vector } from "@notbeer-api";
+import { RawText, regionSize, Server, Vector } from "@notbeer-api";
 import { Player, StructureSaveMode, world } from "@minecraft/server";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Jobs } from "@modules/jobs.js";
 import { RegionBuffer, RegionSaveOptions } from "@modules/region_buffer.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "export",
     permission: "worldedit.structure.export",
     description: "commands.wedit:export.description",
     usage: [{ flag: "e" }, { flag: "a" }, { name: "name", type: "string" }],
-};
+});
 
 function writeMetaData(name: string, data: string, player: Player) {
     if (!name.includes(":")) name = "mystructure:" + name;
@@ -33,14 +33,15 @@ function writeMetaData(name: string, data: string, player: Player) {
 }
 
 const users: Player[] = [];
-registerCommand(registerInformation, function* (session, builder, args) {
+export const exportCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
     const range = session.selection.getRange();
-    const dimension = builder.dimension;
-    const excludeAir = args.has("a");
-    const includeEntities = args.has("e");
+    const player = session.player;
+    const dimension = player.dimension;
+    const excludeAir = args.a;
+    const includeEntities = args.e;
 
-    let struct_name: string = args.get("name");
+    let struct_name: string = args.name;
     if (!struct_name.includes(":")) struct_name = "wedit:" + struct_name;
     const [namespace, struct] = struct_name.split(":") as [string, string];
 
@@ -55,16 +56,16 @@ registerCommand(registerInformation, function* (session, builder, args) {
             if (!(yield* RegionBuffer.createFromWorld(...range, dimension, createOptions))) throw "Failed to save structure";
 
             const size = regionSize(...range);
-            const playerPos = PlayerUtil.getBlockLocation(builder).add(0.5);
+            const playerPos = PlayerUtil.getBlockLocation(player).add(0.5);
             const relative = Vector.sub(range[0], playerPos);
             const data = {
                 size: { x: size.x, y: size.y, z: size.z },
                 relative: { x: relative.x, y: relative.y, z: relative.z },
-                exporter: builder.name,
+                exporter: player.name,
             };
 
-            if (!writeMetaData(namespace + ":weditstructmeta_" + struct, JSON.stringify(data), builder)) throw "Failed to save metadata";
-            if (!writeMetaData("weditstructref_" + struct, struct_name, builder)) throw "Failed to save reference data";
+            if (!writeMetaData(namespace + ":weditstructmeta_" + struct, JSON.stringify(data), player)) throw "Failed to save metadata";
+            if (!writeMetaData("weditstructref_" + struct, struct_name, player)) throw "Failed to save reference data";
         } catch (e) {
             const [namespace, name] = struct_name.split(":") as [string, string];
             world.structureManager.delete(namespace + ":weditstructexport_" + name);
@@ -76,10 +77,10 @@ registerCommand(registerInformation, function* (session, builder, args) {
         }
     });
 
-    let message = RawText.translate("commands.wedit:export.explain").with(args.get("name"));
-    if (!users.includes(builder)) {
+    let message = RawText.translate("commands.wedit:export.explain").with(args.name);
+    if (!users.includes(player)) {
         message = message.append("text", "\n").append("translate", "commands.wedit:export.otherWorlds");
-        users.push(builder);
+        users.push(player);
     }
     return message;
 });

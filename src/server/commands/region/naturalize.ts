@@ -1,26 +1,29 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { assertSelection } from "@modules/assert.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Pattern } from "../../modules/pattern.js";
 import { Jobs } from "../../modules/jobs.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "naturalize",
     permission: "worldedit.region.naturalize",
     description: "commands.wedit:naturalize.description",
     usage: [
-        { name: "top", type: "Pattern", default: new Pattern("grass_block") },
-        { name: "middle", type: "Pattern", default: new Pattern("dirt") },
-        { name: "bottom", type: "Pattern", default: new Pattern("stone") },
+        { name: "top", type: Pattern, default: new Pattern("grass_block") },
+        { name: "middle", type: Pattern, default: new Pattern("dirt") },
+        { name: "bottom", type: Pattern, default: new Pattern("stone") },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, _builder, args) {
+export const naturalizeCommand = registerCommand(registerInformation, function* (session, args) {
+    assertSelection(session);
     const selection = session.selection;
+    if (!selection.getShape()) throw RawText.translate("commands.generic.wedit:noSelection");
     const [min, max] = selection.getRange();
 
-    const top = (<Pattern>args.get("top")).withContext(session, [min, max]);
-    const middle = (<Pattern>args.get("middle")).withContext(session, [min, max]);
-    const bottom = (<Pattern>args.get("bottom")).withContext(session, [min, max]);
+    const top = args.top.withContext(session, [min, max]);
+    const middle = args.middle.withContext(session, [min, max]);
+    const bottom = args.bottom.withContext(session, [min, max]);
 
     const changed = yield* Jobs.run(session, 2, function* () {
         const surfaceHeights = new Map<string, number>();

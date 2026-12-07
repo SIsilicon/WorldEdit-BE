@@ -1,11 +1,11 @@
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
+import { RawText, Vector } from "@notbeer-api";
 import { Block, Vector3 } from "@minecraft/server";
 import { getWorldHeightLimits } from "../../util.js";
 import { CylinderShape } from "../../shapes/cylinder.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "thaw",
     permission: "worldedit.utility.thaw",
     description: "commands.wedit:thaw.description",
@@ -13,12 +13,12 @@ const registerInformation: CommandInfo = {
         { name: "size", type: "int", range: [1, null] },
         { name: "height", type: "int", range: [1, null], default: -1 },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const dimension = builder.dimension;
-    const radius: number = args.get("size");
-    const height: number = args.get("height") < 0 ? 4096 : (args.get("height") - 1) * 2 + 1;
+export const thawCommand = registerCommand(registerInformation, function* (session, args) {
+    const dimension = session.player.dimension;
+    const radius: number = args.size;
+    const height: number = args.height < 0 ? 4096 : (args.height - 1) * 2 + 1;
     const origin = session.getPlacementPosition();
 
     const shape = new CylinderShape(height, radius);

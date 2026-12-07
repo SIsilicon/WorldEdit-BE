@@ -1,15 +1,15 @@
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { floodFill } from "./floodfill_func.js";
 import { canPlaceBlock } from "server/util.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "drain",
     permission: "worldedit.utility.drain",
     description: "commands.wedit:drain.description",
     usage: [{ name: "radius", type: "float" }],
-};
+});
 
 export const fluidLookPositions = [
     new Vector(0, 0, 0),
@@ -24,8 +24,8 @@ export const fluidLookPositions = [
     new Vector(0, -1, 1),
 ];
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const dimension = builder.dimension;
+export const drainCommand = registerCommand(registerInformation, function* (session, { radius }) {
+    const dimension = session.player.dimension;
     const playerBlock = session.getPlacementPosition();
     let fluidMatch: string;
     let drainStart: Vector;
@@ -48,7 +48,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         yield Jobs.nextStep("commands.wedit:drain.draining");
         yield Jobs.setProgress(-1);
 
-        const blocks = yield* floodFill(drainStart, args.get("radius"), (ctx) => {
+        const blocks = yield* floodFill(drainStart, radius, (ctx) => {
             if (!ctx.nextBlock.typeId.match(fluidMatch)) return drainWaterLogged && ctx.nextBlock.isWaterlogged;
             return true;
         });
