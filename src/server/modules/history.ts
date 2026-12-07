@@ -146,7 +146,7 @@ class DefaultHistory extends History {
         if (point.blocksChanged > this.changeLimit) throw "commands.generic.wedit:blockLimit";
 
         let start: Vector3;
-        if ("x" in startBlocks) start = <Vector3>startBlocks;
+        if ("x" in startBlocks) start = startBlocks;
         else [start, end] = regionBounds(startBlocks);
 
         const buffer = yield* this.processRegion(historyPoint, start, end);

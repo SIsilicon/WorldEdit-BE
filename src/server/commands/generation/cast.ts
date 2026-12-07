@@ -1,32 +1,33 @@
 import { Cardinal } from "@modules/directions.js";
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { CastShape } from "../../shapes/cast.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "cast",
     permission: "worldedit.generation.cast",
     description: "commands.wedit:cast.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "h" },
-        { flag: "d", name: "direction", type: "Direction" },
+        { flag: "d", name: "direction", type: Cardinal },
         { name: "radius", type: "float", range: [0.01, null] },
         { name: "maxRadius", type: "float", range: [0.01, null] },
         { name: "height", type: "int", range: [1, null] },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const pattern: Pattern = args.get("pattern");
-    const radius: number = args.get("radius");
-    const maxRadius: number = args.get("maxRadius");
-    const height: number = args.get("height");
-    const isHollow = args.has("h");
+export const castCommand = registerCommand(registerInformation, function* (session, args) {
+    const builder = session.player;
+    const pattern: Pattern = args.pattern;
+    const radius: number = args.radius;
+    const maxRadius: number = args.maxRadius;
+    const height: number = args.height;
+    const isHollow = Object.prototype.hasOwnProperty.call(args, "h");
 
-    const direction = (<Cardinal>args.get("d-direction"))?.getDirection(builder);
+    const direction = (<Cardinal>args.d)?.getDirection(builder);
 
     const loc = session.getPlacementPosition();
 

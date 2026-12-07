@@ -1,9 +1,8 @@
 import { Server } from "@notbeer-api";
-import { getCommandInfo, registerCommand } from "../register_commands.js";
+import { getCommandInfo, registerCommand, defineCommandInfo } from "../register_commands.js";
 import { RawText } from "@notbeer-api";
-import { CommandInfo } from "@notbeer-api";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "help",
     permission: "worldedit.help",
     description: "commands.help.description",
@@ -12,16 +11,16 @@ const registerInformation: CommandInfo = {
         { subName: "_command", args: [{ name: "command", type: "CommandName" }] },
     ],
     aliases: ["?"],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const helpCommand = registerCommand(registerInformation, function (session, args) {
     const cmdList = Server.command.getAllRegistration();
 
     // Show a page of the list of available WorldEdit commands
-    if (args.has("_page")) {
+    if (args._page) {
         const cmdInfo: [string, string][] = [];
         for (const cmd of cmdList) {
-            const usages = Server.command.printCommandArguments(cmd.name, builder);
+            const usages = Server.command.printCommandArguments(cmd.name, session.player);
             for (const usage of usages) {
                 cmdInfo.push([cmd.name, usage]);
                 if (cmd.aliases) {
@@ -48,7 +47,7 @@ registerCommand(registerInformation, function (session, builder, args) {
 
         const PAGE_SIZE = 7;
         const totalPages = Math.ceil(cmdInfo.length / PAGE_SIZE);
-        const page: number = Math.max(args.get("page"), 1);
+        const page: number = Math.max(args.page, 1);
         const pageOff = (Math.min(page, totalPages) - 1) * PAGE_SIZE;
 
         const msg = RawText.text("§2")
@@ -63,7 +62,7 @@ registerCommand(registerInformation, function (session, builder, args) {
         return msg;
     }
 
-    const cmdInfo = getCommandInfo(args.get("command"));
+    const cmdInfo = getCommandInfo(args.command);
 
     const info = RawText.text("\n§e");
     if (cmdInfo.aliases) {
