@@ -1,29 +1,28 @@
 import { selectionModes } from "@modules/selection.js";
-import { registerCommand } from "../register_commands.js";
-import { CommandInfo } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "sel",
     description: "commands.wedit:sel.description",
     aliases: ["deselect", "desel"],
     usage: [{ flag: "d" }, { subName: "cuboid" }, { subName: "extend" }, { subName: "sphere" }, { subName: "cyl" }, { subName: "convex" }, { subName: "_nothing" }],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const deselectCommand = registerCommand(registerInformation, function (session, args) {
     try {
-        if (args.has("cuboid")) {
+        if (args.cuboid) {
             session.selection.mode = "cuboid";
             return "commands.wedit:sel.cuboid";
-        } else if (args.has("extend")) {
+        } else if (args.extend) {
             session.selection.mode = "extend";
             return "commands.wedit:sel.extend";
-        } else if (args.has("sphere")) {
+        } else if (args.sphere) {
             session.selection.mode = "sphere";
             return "commands.wedit:sel.sphere";
-        } else if (args.has("cyl")) {
+        } else if (args.cyl) {
             session.selection.mode = "cylinder";
             return "commands.wedit:sel.cyl";
-        } else if (args.has("convex")) {
+        } else if (args.convex) {
             session.selection.mode = "convex";
             return "commands.wedit:sel.convex";
         } else {
@@ -31,9 +30,10 @@ registerCommand(registerInformation, function (session, builder, args) {
             return "commands.wedit:sel.clear";
         }
     } finally {
-        if (args.has("d")) {
-            for (const mode of selectionModes) builder.removeTag(`wedit:defaultTag_${mode}`);
-            builder.addTag(`wedit:defaultTag_${session.selection.mode}`);
+        if (args.d) {
+            const player = session.player;
+            for (const mode of selectionModes) player.removeTag(`wedit:defaultTag_${mode}`);
+            player.addTag(`wedit:defaultTag_${session.selection.mode}`);
         }
     }
 });

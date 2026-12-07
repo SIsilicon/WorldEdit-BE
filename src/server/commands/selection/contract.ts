@@ -1,10 +1,10 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Cardinal, CardinalDirection } from "@modules/directions.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "contract",
     description: "commands.wedit:contract.description",
     permission: "worldedit.selection.contract",
@@ -13,7 +13,7 @@ const registerInformation: CommandInfo = {
             subName: "_",
             args: [
                 { name: "amount", type: "int" },
-                { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Forward) },
+                { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Forward) },
             ],
         },
         {
@@ -21,20 +21,20 @@ const registerInformation: CommandInfo = {
             args: [
                 { name: "amount", type: "int" },
                 { name: "reverseAmount", type: "int" },
-                { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Forward) },
+                { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Forward) },
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const contractCommand = registerCommand(registerInformation, function (session, args) {
     assertCuboidSelection(session);
     const points = session.selection.points.map((block) => Vector.from(block));
-    const dir = (args.get("direction") as Cardinal).getDirection(builder);
+    const dir = args.direction.getDirection(session.player);
     const dirIdx: 0 | 1 | 2 = dir.x ? 0 : dir.y ? 1 : 2;
 
-    const side1 = Math.max(args.get("amount"), 0) + Math.max(-(args.get("reverseAmount") ?? 0), 0);
-    const side2 = Math.max(-args.get("amount"), 0) + Math.max(args.get("reverseAmount") ?? 0, 0);
+    const side1 = Math.max(args.amount, 0) + Math.max(-(args.reverseAmount ?? 0), 0);
+    const side2 = Math.max(-args.amount, 0) + Math.max(args.reverseAmount ?? 0, 0);
 
     let [minPoint, maxPoint] = [-1, -1];
     const [axis1, axis2] = [points[0].getIdx(dirIdx), points[1].getIdx(dirIdx)];
