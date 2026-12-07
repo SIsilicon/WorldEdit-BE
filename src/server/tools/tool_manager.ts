@@ -153,8 +153,8 @@ class ToolBuilder {
         return tools
             ? Array.from(Object.entries(tools))
                   .filter((binding) => !type || (typeof type == "string" ? binding[1].type == type : type.test(binding[1].type)))
-                  .map((binding) => binding[0] as string)
-            : ([] as string[]);
+                  .map((binding) => binding[0])
+            : [];
     }
 
     setProperty<T>(itemId: string, playerId: string, prop: string, value: T) {
