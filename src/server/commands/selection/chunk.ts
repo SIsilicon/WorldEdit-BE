@@ -1,11 +1,11 @@
 import { assertSelection } from "@modules/assert.js";
-import { RawText, CommandPosition, Vector, CommandInfo } from "@notbeer-api";
+import { RawText, CommandPosition, Vector } from "@notbeer-api";
 import { Vector3 } from "@minecraft/server";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { PlayerSession } from "server/sessions.js";
 import { getWorldHeightLimits } from "server/util.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "chunk",
     permission: "worldedit.selection.chunk",
     description: "commands.wedit:chunk.description",
@@ -21,7 +21,7 @@ const registerInformation: CommandInfo = {
             args: [{ name: "coordinates", type: "xyz" }],
         },
     ],
-};
+});
 
 function toChunk(loc: Vector3) {
     loc.x = Math.floor(loc.x / 16);
@@ -37,11 +37,11 @@ function setSelection(session: PlayerSession, chunks: [Vector3, Vector3], useHei
     session.selection.set(1, new Vector(chunks[1].x * 16 + 15, heights[1], chunks[1].z * 16 + 15));
 }
 
-registerCommand(registerInformation, function (session, builder, args) {
-    const useChunkCoordinates = args.has("c");
-    const expandSelection = args.has("s");
-    const useHeightLimits = args.has("_xz");
-    const coordinates = args.get("coordinates") as CommandPosition;
+export const chunkCommand = registerCommand(registerInformation, function (session, args) {
+    const useChunkCoordinates = args.c;
+    const expandSelection = args.s;
+    const useHeightLimits = args._xz;
+    const coordinates = args.coordinates;
 
     if (expandSelection) {
         assertSelection(session);
@@ -61,7 +61,7 @@ registerCommand(registerInformation, function (session, builder, args) {
             coordinates.z *= 16;
         }
 
-        const chunk = toChunk(coordinates.relativeTo(builder, true));
+        const chunk = toChunk(coordinates.relativeTo(session.player, true));
         setSelection(session, [chunk, chunk], useHeightLimits);
 
         return RawText.translate("commands.wedit:chunk.selected").with(`${chunk.x}, ${useHeightLimits ? "" : `${chunk.y}, `}${chunk.z}`);

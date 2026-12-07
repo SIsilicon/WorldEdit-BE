@@ -2,32 +2,32 @@ import { assertCuboidSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, Vector, regionSize } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, Vector, regionSize } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Server } from "@notbeer-api";
 import { recordBlockChanges } from "@modules/block_changes.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "overlay",
     permission: "worldedit.region.overlay",
     description: "commands.wedit:overlay.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { name: "depth", type: "int", default: 1 },
-        { name: "surfaceMask", type: "Mask", default: new Mask() },
+        { name: "surfaceMask", type: Mask, default: new Mask() },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const overlayCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
 
     const [min, max] = session.selection.getRange();
     const size = regionSize(min, max);
 
-    const pattern: Pattern = args.get("pattern").withContext(session, [min, max]);
-    const surfaceMask: Mask = args.get("surfaceMask").withContext(session);
+    const pattern: Pattern = args.pattern.withContext(session, [min, max]);
+    const surfaceMask: Mask = args.surfaceMask.withContext(session);
     const globalMask = session.globalMask?.withContext(session);
-    const depth: number = args.get("depth");
+    const depth: number = args.depth;
 
     const isAirOrFluid = Server.block.isAirOrFluid;
 

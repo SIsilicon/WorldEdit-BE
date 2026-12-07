@@ -1,21 +1,21 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "corners",
     permission: "worldedit.region.corners",
     description: "commands.wedit:corners.description",
-    usage: [{ name: "pattern", type: "Pattern" }],
-};
+    usage: [{ name: "pattern", type: Pattern }],
+});
 
-registerCommand(registerInformation, function* (session, _player, args) {
+export const cornersCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
     const range = session.selection.getRange();
     const [min, max] = range;
-    const pattern = (args.get("pattern") as Pattern).withContext(session, range);
+    const pattern = (args.pattern as Pattern).withContext(session, range);
     const mask = session.globalMask.withContext(session);
 
     const count = yield* Jobs.run(session, 1, function* () {
