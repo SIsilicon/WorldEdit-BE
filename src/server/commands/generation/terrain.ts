@@ -1,27 +1,27 @@
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, Vector, regionIterateBlocks, regionIterateChunks, regionSize } from "@notbeer-api";
+import { RawText, Vector, regionIterateBlocks, regionIterateChunks, regionSize } from "@notbeer-api";
 import { Jobs } from "@modules/jobs.js";
 import { Noise } from "@modules/noise.js";
 import { BlockPermutation, BlockVolume } from "@minecraft/server";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "terrain",
     aliases: ["ter", "t"],
     permission: "worldedit.generation.terrain",
     description: "commands.wedit:terrain.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { name: "amplitude", type: "float", range: [0, undefined], default: 1 },
         { name: "frequency", type: "float", range: [0, undefined], default: 1 },
         { name: "octaves", type: "int", range: [1, undefined], default: 1 },
         { flag: "s", name: "seed", type: "int" },
         { flag: "a" },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const terrainCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
 
     const [start, end] = session.selection.points;
@@ -29,17 +29,17 @@ registerCommand(registerInformation, function* (session, builder, args) {
     const min = Vector.min(start, end).floor();
     const max = Vector.max(start, end).floor();
 
-    const pattern: Pattern = args.get("pattern").withContext(session, [min, max]);
+    const pattern: Pattern = args.pattern.withContext(session, [min, max]);
     const mask = session.globalMask?.withContext(session);
-    const amplitude: number = args.get("amplitude") * 0.5;
-    const frequency: number = args.get("frequency");
-    const octaves: number = args.get("octaves");
-    const seed: number = args.get("s-seed") ?? Math.floor(Math.random() * 1000000);
-    const additive: boolean = args.has("a");
+    const amplitude: number = args.amplitude * 0.5;
+    const frequency: number = args.frequency;
+    const octaves: number = args.octaves;
+    const seed: number = args.s ?? Math.floor(Math.random() * 1000000);
+    const additive: boolean = args.a;
     const air = BlockPermutation.resolve("air");
 
     const noise = new Noise(seed);
-    const dimension = builder.dimension;
+    const dimension = session.player.dimension;
 
     const count = yield* Jobs.run(session, 2, function* () {
         let count = 0;

@@ -1,10 +1,9 @@
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { createDefaultBrush } from "./brush.js";
 import { assertClipboard, assertSelection } from "@modules/assert.js";
 import { RawText, Vector } from "@notbeer-api";
-import { CommandInfo } from "@notbeer-api";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "size",
     description: "commands.wedit:size.description",
     usage: [
@@ -19,15 +18,15 @@ const registerInformation: CommandInfo = {
             args: [{ flag: "c" }],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
-    if (args.has("_selection")) {
+export const sizeCommand = registerCommand(registerInformation, function (session, args) {
+    if (args._selection) {
         const message = new RawText();
         let size: Vector;
         let blockCount: number;
 
-        if (args.has("c")) {
+        if (args.c) {
             assertClipboard(session);
 
             size = Vector.from(session.clipboard.getSize());
@@ -53,7 +52,7 @@ registerCommand(registerInformation, function (session, builder, args) {
         return message;
     } else {
         if (!session.hasToolProperty(null, "brush")) session.bindTool("brush", null, createDefaultBrush());
-        session.setToolProperty(null, "size", args.get("size"));
+        session.setToolProperty(null, "size", args.size);
         return "commands.wedit:brush.size.set";
     }
 });

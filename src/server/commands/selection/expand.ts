@@ -1,11 +1,11 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Cardinal, CardinalDirection } from "@modules/directions.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
 // TODO: Support multiple directions at once (contract too)
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "expand",
     aliases: ["extend", "expend", "exp"],
     description: "commands.wedit:expand.description",
@@ -19,7 +19,7 @@ const registerInformation: CommandInfo = {
             subName: "_",
             args: [
                 { name: "amount", type: "int" },
-                { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Forward) },
+                { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Forward) },
             ],
         },
         {
@@ -27,27 +27,27 @@ const registerInformation: CommandInfo = {
             args: [
                 { name: "amount", type: "int" },
                 { name: "reverseAmount", type: "int" },
-                { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Forward) },
+                { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Forward) },
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const expandCommand = registerCommand(registerInformation, function (session, args) {
     assertCuboidSelection(session);
     const points = session.selection.points.map((block) => Vector.from(block));
     let dir: Vector, dirIdx: number, side1: number, side2: number;
 
-    if (args.has("vert")) {
+    if (args.vert) {
         dir = new Vector(0, 1, 0);
         dirIdx = 1;
-        side1 = args.get("height") as number;
-        side2 = args.get("height") as number;
+        side1 = args.height;
+        side2 = args.height;
     } else {
-        dir = (args.get("direction") as Cardinal).getDirection(builder);
+        dir = args.direction.getDirection(session.player);
         dirIdx = dir.x ? 0 : dir.y ? 1 : 2;
-        side1 = Math.max(-args.get("amount"), 0) + Math.max(args.get("reverseAmount") ?? 0, 0);
-        side2 = Math.max(args.get("amount"), 0) + Math.max(-(args.get("reverseAmount") ?? 0), 0);
+        side1 = Math.max(-args.amount, 0) + Math.max(args.reverseAmount ?? 0, 0);
+        side2 = Math.max(args.amount, 0) + Math.max(-(args.reverseAmount ?? 0), 0);
     }
 
     let [minPoint, maxPoint] = [-1, -1];

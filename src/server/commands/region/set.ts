@@ -2,17 +2,17 @@ import { assertSelection } from "@modules/assert.js";
 import { JobFunction, Jobs } from "@modules/jobs.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { PlayerSession } from "../../sessions.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "set",
     aliases: ["s"],
     permission: "worldedit.region.set",
     description: "commands.wedit:set.description",
-    usage: [{ name: "pattern", type: "Pattern" }],
-};
+    usage: [{ name: "pattern", type: Pattern }],
+});
 
 /**
  * Set a region of blocks regardless of the current global mask
@@ -24,14 +24,8 @@ export function* set(session: PlayerSession, pattern: Pattern, mask?: Mask, reco
     return changed;
 }
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const setCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
-    if (args.get("_using_item") && session.globalPattern.empty()) {
-        throw RawText.translate("worldEdit.selectionFill.noPattern");
-    }
-
-    const pattern = args.get("_using_item") ? session.globalPattern : args.get("pattern");
-
-    const count = yield* Jobs.run(session, 2, set(session, pattern, null, true));
+    const count = yield* Jobs.run(session, 2, set(session, args.pattern, null, true));
     return RawText.translate("commands.wedit:blocks.changed").with(`${count}`);
 });

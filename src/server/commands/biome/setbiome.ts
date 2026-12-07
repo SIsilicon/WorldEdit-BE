@@ -3,26 +3,27 @@ import { assertSelection } from "@modules/assert.js";
 import { Biome, BiomeChanges } from "@modules/biome_data.js";
 import { Jobs } from "@modules/jobs.js";
 import { PlayerUtil } from "@modules/player_util.js";
-import { CommandInfo, RawText, regionIterateBlocks, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, regionIterateBlocks, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "setbiome",
     aliases: ["replacebiome"],
     permission: "worldedit.biome.set",
     description: "commands.wedit:setbiome.description",
-    usage: [{ name: "biome", type: "Biome" }, { flag: "p" }],
-};
+    usage: [{ name: "biome", type: Biome }, { flag: "p" }],
+});
 
 const users: Player[] = [];
-registerCommand(registerInformation, function* (session, builder, args) {
+export const setbiomeCommand = registerCommand(registerInformation, function* (session, args) {
     let changeCount = 0;
-    const biome = (args.get("biome") as Biome).getId();
-    const biomeChanges = new BiomeChanges(builder.dimension);
+    const player = session.player;
+    const biome = args.biome.getId();
+    const biomeChanges = new BiomeChanges(player.dimension);
 
     yield* Jobs.run(session, 1, function* () {
-        if (args.has("p")) {
-            yield* biomeChanges.setBiome(PlayerUtil.getBlockLocation(builder), biome);
+        if (args.p) {
+            yield* biomeChanges.setBiome(PlayerUtil.getBlockLocation(player), biome);
             yield* biomeChanges.flush();
             changeCount++;
             return;
@@ -67,9 +68,9 @@ registerCommand(registerInformation, function* (session, builder, args) {
         }
     });
     let message = RawText.translate("commands.wedit:setbiome.changed").with(changeCount);
-    if (!users.includes(builder)) {
+    if (!users.includes(player)) {
         message = message.append("text", "\n").append("translate", "commands.wedit:setbiome.warning");
-        users.push(builder);
+        users.push(player);
     }
     return message;
 });

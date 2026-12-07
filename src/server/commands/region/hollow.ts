@@ -2,21 +2,21 @@ import { Vector3 } from "@minecraft/server";
 import { assertSelection } from "@modules/assert.js";
 import { JobFunction, Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { Server, RawText, Vector, iterateChunk, regionVolume, CommandInfo } from "@notbeer-api";
+import { Server, RawText, Vector, iterateChunk, regionVolume } from "@notbeer-api";
 import { getWorldHeightLimits, locToString, stringToLoc } from "server/util.js";
 import { PlayerSession } from "server/sessions.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "hollow",
     aliases: ["h"],
     permission: "worldedit.region.hollow",
     description: "commands.wedit:hollow.description",
     usage: [
         { name: "thickness", type: "int", range: [1, null], default: 1 },
-        { name: "pattern", type: "Pattern", default: new Pattern("air") },
+        { name: "pattern", type: Pattern, default: new Pattern("air") },
     ],
-};
+});
 
 function* hollow(session: PlayerSession, pattern: Pattern, thickness: number): Generator<JobFunction | Promise<unknown>, number> {
     const [min, max] = session.selection.getRange();
@@ -118,10 +118,10 @@ function* hollow(session: PlayerSession, pattern: Pattern, thickness: number): G
     }
 }
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const hollowCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
-    const pattern: Pattern = args.get("pattern");
-    const thickness = args.get("thickness") as number;
+    const pattern: Pattern = args.pattern;
+    const thickness = args.thickness;
     const count = yield* Jobs.run(session, 3, hollow(session, pattern, thickness));
     return RawText.translate("commands.wedit:blocks.changed").with(`${count}`);
 });

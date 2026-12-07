@@ -9,7 +9,7 @@ import config from "config.js";
  * @param toActionBar If true the message goes to the player's action bar; otherwise it goes to chat
  */
 export function print(msg: string | RawText | RawMessage, player: Player, toActionBar = false) {
-    if (typeof msg === "string") msg = <RawText>RawText.translate(msg);
+    if (typeof msg === "string") msg = RawText.translate(msg);
     if (!(msg instanceof RawText)) msg = JSON.stringify(msg);
 
     let command: string;
@@ -27,7 +27,7 @@ export function print(msg: string | RawText | RawMessage, player: Player, toActi
  */
 export function printerr(msg: string | RawText, player: Player, toActionBar = false) {
     if (!(msg instanceof RawText)) {
-        msg = <RawText>RawText.translate(msg);
+        msg = RawText.translate(msg);
     }
     print(msg.prepend("text", "§c"), player, toActionBar);
 }

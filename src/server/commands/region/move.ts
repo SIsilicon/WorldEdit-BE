@@ -1,13 +1,14 @@
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Cardinal } from "@modules/directions.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { Jobs } from "@modules/jobs.js";
 import { cut } from "../clipboard/cut.js";
 import { RegionBuffer } from "@modules/region_buffer.js";
+import { Mask } from "@modules/mask.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "move",
     aliases: ["m"],
     permission: "worldedit.region.move",
@@ -17,16 +18,17 @@ const registerInformation: CommandInfo = {
         { flag: "e" },
         { flag: "s" },
         { name: "amount", type: "int", default: 1, range: [1, null] },
-        { name: "offset", type: "Direction", default: new Cardinal() },
-        { name: "replace", type: "Pattern", default: new Pattern("air") },
-        { flag: "m", name: "mask", type: "Mask" },
+        { name: "offset", type: Cardinal, default: new Cardinal() },
+        { name: "replace", type: Pattern, default: new Pattern("air") },
+        { flag: "m", name: "mask", type: Mask },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const moveCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
-    const dir = args.get("offset").getDirection(builder).mul(args.get("amount"));
-    const dim = builder.dimension;
+    const player = session.player;
+    const dir = args.offset.getDirection(player).mul(args.amount);
+    const dim = player.dimension;
 
     const [start, end] = session.selection.getRange();
     const movedStart = start.offset(dir.x, dir.y, dir.z);
@@ -40,7 +42,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         try {
             yield* history.trackRegion(record, start, end);
             yield* history.trackRegion(record, movedStart, movedEnd);
-            if (!(temp = yield* cut(session, args, args.get("replace"), false))) {
+            if (!(temp = yield* cut(session, args, args.replace, false))) {
                 throw RawText.translate("commands.generic.wedit:commandFail");
             }
             count = temp.getVolume();
@@ -48,7 +50,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
             yield Jobs.nextStep("commands.wedit:paste.pasting");
             yield* temp.load(movedStart, dim);
 
-            if (args.has("s")) {
+            if (args.s) {
                 history.trackSelection(record);
                 session.selection.set(0, movedStart);
                 session.selection.set(1, movedEnd);

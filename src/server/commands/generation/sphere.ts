@@ -1,20 +1,22 @@
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { SphereShape } from "../../shapes/sphere.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Cardinal } from "@modules/directions.js";
+import type { PlayerSession } from "server/sessions.js";
+import type { commandArguments } from "library/@types/classes/CommandBuilder.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "sphere",
     aliases: ["sph"],
     permission: "worldedit.generation.sphere",
     description: "commands.wedit:sphere.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "h" },
         { flag: "r" },
-        { flag: "d", name: "dome", type: "Direction" },
+        { flag: "d", name: "dome", type: Cardinal },
         {
             subName: "_",
             args: [{ name: "radii", type: "float", range: [0.01, null] }],
@@ -35,21 +37,23 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const pattern: Pattern = args.get("pattern");
+export function* runSphere(session: PlayerSession, args: commandArguments<typeof registerInformation.usage>) {
+    const pattern: Pattern = args.pattern;
     let radii: [number, number, number];
-    const isHollow = args.has("h");
-    const isRaised = args.has("r");
+    const isHollow = args.h;
+    const isRaised = args.r;
 
-    if (args.has("_xyz")) radii = [args.get("radiiX"), args.get("radiiY"), args.get("radiiZ")];
-    else if (args.has("_xy")) radii = [args.get("radiiXZ"), args.get("radiiY"), args.get("radiiXZ")];
-    else radii = [args.get("radii"), args.get("radii"), args.get("radii")];
+    if (args._xyz) radii = [args.radiiX, args.radiiY, args.radiiZ];
+    else if (args._xy) radii = [args.radiiXZ, args.radiiY, args.radiiXZ];
+    else radii = [args.radii, args.radii, args.radii];
 
     const loc = session.getPlacementPosition().offset(0, isRaised ? radii[1] : 0, 0);
 
-    const sphereShape = new SphereShape(...radii, (<Cardinal>args.get("d-dome"))?.getDirection(builder));
+    const sphereShape = new SphereShape(...radii, args.d?.getDirection(session.player));
     const count = yield* Jobs.run(session, 2, sphereShape.generate(loc, pattern, null, session, { hollow: isHollow }));
     return RawText.translate("commands.wedit:blocks.created").with(`${count}`);
-});
+}
+
+export const sphereCommand = registerCommand(registerInformation, runSphere);
