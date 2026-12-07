@@ -1,32 +1,33 @@
 import { selectionModes } from "@modules/selection.js";
-import { registerCommand } from "../register_commands.js";
-import { CommandInfo } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+
+const registerInformation = defineCommandInfo({
     name: "sel",
     description: "commands.wedit:sel.description",
     aliases: ["deselect", "desel"],
     usage: [{ flag: "d" }, { subName: "cuboid" }, { subName: "extend" }, { subName: "sphere" }, { subName: "ellipsoid" }, { subName: "cyl" }, { subName: "convex" }, { subName: "_nothing" }],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const deselectCommand = registerCommand(registerInformation, function (session, args) {
+    const builder = session.player;
     try {
-        if (args.has("cuboid")) {
+        if (Object.prototype.hasOwnProperty.call(args, "cuboid")) {
             session.selection.mode = "cuboid";
             return "commands.wedit:sel.cuboid";
-        } else if (args.has("extend")) {
+        } else if (Object.prototype.hasOwnProperty.call(args, "extend")) {
             session.selection.mode = "extend";
             return "commands.wedit:sel.extend";
-        } else if (args.has("sphere")) {
+        } else if (Object.prototype.hasOwnProperty.call(args, "sphere")) {
             session.selection.mode = "sphere";
             return "commands.wedit:sel.sphere";
-        } else if (args.has("ellipsoid")) {
+        } else if (Object.prototype.hasOwnProperty.call(args, "ellipsoid")) {
             session.selection.mode = "ellipsoid";
             return "commands.wedit:sel.ellipsoid";
-        } else if (args.has("cyl")) {
+        } else if (Object.prototype.hasOwnProperty.call(args, "cyl")) {
             session.selection.mode = "cylinder";
             return "commands.wedit:sel.cyl";
-        } else if (args.has("convex")) {
+        } else if (Object.prototype.hasOwnProperty.call(args, "convex")) {
             session.selection.mode = "convex";
             return "commands.wedit:sel.convex";
         } else {
@@ -34,7 +35,7 @@ registerCommand(registerInformation, function (session, builder, args) {
             return "commands.wedit:sel.clear";
         }
     } finally {
-        if (args.has("d")) {
+        if (Object.prototype.hasOwnProperty.call(args, "d")) {
             for (const mode of selectionModes) builder.removeTag(`wedit:defaultTag_${mode}`);
             builder.addTag(`wedit:defaultTag_${session.selection.mode}`);
         }

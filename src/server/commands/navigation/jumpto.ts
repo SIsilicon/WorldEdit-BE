@@ -1,21 +1,23 @@
 import { PlayerUtil } from "@modules/player_util.js";
-import { CommandInfo, RawText, Vector, sleep } from "@notbeer-api";
-import { getCommandFunc, registerCommand } from "../register_commands.js";
+import { RawText, Vector, sleep } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { runUnstuck } from "./unstuck.js";
 import config from "config.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "jumpto",
     permission: "worldedit.navigation.jumpto.command",
     description: "commands.wedit:jumpto.description",
     aliases: ["j"],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder) {
-    let hit = PlayerUtil.traceForBlock(builder);
-    const start = builder.getHeadLocation();
-    const dir = builder.getViewDirection();
+export const jumptoCommand = registerCommand(registerInformation, function* (session) {
+    const player = session.player;
+    let hit = PlayerUtil.traceForBlock(player);
+    const start = player.getHeadLocation();
+    const dir = player.getViewDirection();
     const maxDistance = config.traceDistance;
-    if (!hit || !builder.dimension.isChunkLoaded(hit)) {
+    if (!hit || !player.dimension.isChunkLoaded(hit)) {
         let lastLoadedPoint = Vector.from(start).floor();
         let distance = 0;
         const epsilon = 1e-4;
@@ -25,7 +27,7 @@ registerCommand(registerInformation, function* (session, builder) {
             const sample = Vector.add(start, Vector.mul(dir, sampleDistance));
             const chunkSample = sample.floor();
 
-            if (!builder.dimension.isChunkLoaded(chunkSample)) break;
+            if (!player.dimension.isChunkLoaded(chunkSample)) break;
 
             const chunkMinX = Math.floor(sample.x / 16) * 16;
             const chunkMinZ = Math.floor(sample.z / 16) * 16;
@@ -41,7 +43,7 @@ registerCommand(registerInformation, function* (session, builder) {
             const exitDistance = Math.min(tExitX, tExitZ, maxDistance);
             if (!Number.isFinite(exitDistance)) {
                 const endPoint = new Vector(start.x + dir.x * maxDistance, start.y + dir.y * maxDistance, start.z + dir.z * maxDistance).floor();
-                if (builder.dimension.isChunkLoaded(endPoint)) lastLoadedPoint = endPoint;
+                if (player.dimension.isChunkLoaded(endPoint)) lastLoadedPoint = endPoint;
                 break;
             }
 
@@ -51,7 +53,7 @@ registerCommand(registerInformation, function* (session, builder) {
             }
 
             const segmentEnd = new Vector(start.x + dir.x * exitDistance, start.y + dir.y * exitDistance, start.z + dir.z * exitDistance).floor();
-            if (!builder.dimension.isChunkLoaded(segmentEnd)) break;
+            if (!player.dimension.isChunkLoaded(segmentEnd)) break;
 
             lastLoadedPoint = segmentEnd;
             distance = exitDistance;
@@ -59,9 +61,9 @@ registerCommand(registerInformation, function* (session, builder) {
 
         hit = lastLoadedPoint;
     }
-    builder.teleport(hit);
-    while (!builder.dimension.getBlock(hit)) yield sleep(1);
-    getCommandFunc("unstuck")(session, builder, new Map());
+    player.teleport(hit);
+    while (!player.dimension.getBlock(hit)) yield sleep(1);
+    runUnstuck(session);
 
     return RawText.translate("commands.wedit:jumpto.explain");
 });

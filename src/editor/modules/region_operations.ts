@@ -3,7 +3,7 @@ import { IPlayerUISession, ProgressIndicatorPropertyItemVariant, Widget, WidgetC
 import { UIPane } from "editor/pane/builder";
 import { EditorModule } from "./base";
 import { Pattern } from "@modules/pattern";
-import { regionSize, Server, Thread, Vector } from "@notbeer-api";
+import { regionSize, Thread, Vector } from "@notbeer-api";
 import { PatternUIBuilder } from "editor/pane/pattern";
 import { MaskUIBuilder } from "editor/pane/mask";
 import { Mask } from "@modules/mask";
@@ -11,6 +11,12 @@ import { Cardinal, CardinalDirection } from "@modules/directions";
 import { getSession } from "server/sessions";
 import { system } from "@minecraft/server";
 import { Jobs } from "@modules/jobs";
+import { replaceCommand } from "server/commands/region/replace.js";
+import { facesCommand } from "server/commands/region/faces.js";
+import { wallsCommand } from "server/commands/region/walls.js";
+import { stackCommand } from "server/commands/region/stack.js";
+import { moveCommand } from "server/commands/region/move.js";
+import { smoothCommand } from "server/commands/region/smooth.js";
 
 enum RegionOperatorMode {
     Fill,
@@ -171,51 +177,33 @@ export class RegionOpModule extends EditorModule {
 
     private performOperation() {
         if (this.usesPatternAndMask()) {
-            const args = new Map<string, any>([
-                ["pattern", this.patternUIBuilder.value],
-                ["mask", this.maskUIBuilder.value],
-            ]);
+            const args = {
+                pattern: this.patternUIBuilder.value,
+                mask: this.maskUIBuilder.value,
+            };
             const command = {
-                [RegionOperatorMode.Fill]: "replace",
-                [RegionOperatorMode.Outline]: "faces",
-                [RegionOperatorMode.Wall]: "walls",
+                [RegionOperatorMode.Fill]: replaceCommand,
+                [RegionOperatorMode.Outline]: facesCommand,
+                [RegionOperatorMode.Wall]: wallsCommand,
             }[this.mode];
-            this.thread = Server.command.getRegistration(command).callback(this.player, "editor-callback", args);
+            this.thread = command(this.player, args);
         } else if (this.mode === RegionOperatorMode.Stack) {
-            Server.command.getRegistration("stack").callback(
-                this.player,
-                "editor-callback",
-                new Map(
-                    Object.entries({
-                        a: true,
-                        count: this.stackCount,
-                        offset: new Cardinal(this.direction),
-                    })
-                )
-            );
+            stackCommand(this.player, {
+                a: true,
+                count: this.stackCount,
+                offset: new Cardinal(this.direction),
+            });
         } else if (this.mode === RegionOperatorMode.Move) {
-            this.thread = Server.command.getRegistration("move").callback(
-                this.player,
-                "editor-callback",
-                new Map(
-                    Object.entries({
-                        a: true,
-                        amount: this.distance,
-                        offset: new Cardinal(this.direction),
-                    })
-                )
-            );
+            this.thread = moveCommand(this.player, {
+                a: true,
+                amount: this.distance,
+                offset: new Cardinal(this.direction),
+            });
         } else if (this.mode === RegionOperatorMode.Smooth) {
-            this.thread = Server.command.getRegistration("smooth").callback(
-                this.player,
-                "editor-callback",
-                new Map(
-                    Object.entries({
-                        iterations: this.iterations,
-                        mask: this.heightMaskUIBuilder.value,
-                    })
-                )
-            );
+            this.thread = smoothCommand(this.player, {
+                iterations: this.iterations,
+                mask: this.heightMaskUIBuilder.value,
+            });
         }
     }
 
