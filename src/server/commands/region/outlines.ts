@@ -1,31 +1,26 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Mask } from "@modules/mask.js";
+import { Pattern } from "@modules/pattern.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "outlines",
     permission: "worldedit.region.outlines",
     description: "commands.wedit:outlines.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
-        { name: "mask", type: "Mask", default: new Mask() },
+        { name: "pattern", type: Pattern },
+        { name: "mask", type: Mask, default: new Mask() },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const outlinesCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
 
-    if (args.get("_using_item") && session.globalPattern.empty()) {
-        throw RawText.translate("worldEdit.selectionFill.noPattern");
-    }
-
-    const pattern = args.get("_using_item") ? session.globalPattern : args.get("pattern");
-    const mask = args.get("_using_item") ? undefined : args.get("mask");
     const [shape, loc] = session.selection.getShape();
 
-    const count = yield* Jobs.run(session, 2, shape.generate(loc, pattern, mask, session, { edges: true }));
+    const count = yield* Jobs.run(session, 2, shape.generate(loc, args.pattern, args.mask, session, { edges: true }));
 
     return RawText.translate("commands.wedit:blocks.changed").with(`${count}`);
 });
