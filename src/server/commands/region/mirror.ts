@@ -1,22 +1,24 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Cardinal, CardinalDirection } from "@modules/directions.js";
 import { Jobs } from "@modules/jobs.js";
+import { Mask } from "@modules/mask.js";
 import { RegionBuffer, RegionLoadOptions } from "@modules/region_buffer.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
+import { RawText, Vector } from "@notbeer-api";
 import { copy } from "../clipboard/copy.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "mirror",
     permission: "worldedit.region.mirror",
     description: "commands.wedit:mirror.description",
-    usage: [{ flag: "a" }, { flag: "e" }, { flag: "s" }, { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Left) }, { flag: "m", name: "mask", type: "Mask" }],
-};
+    usage: [{ flag: "a" }, { flag: "e" }, { flag: "s" }, { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Left) }, { flag: "m", name: "mask", type: Mask }],
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const mirrorCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
 
-    const dir: Vector = args.get("direction").getDirection(builder);
+    const player = session.player;
+    const dir: Vector = args.direction.getDirection(player);
     const flip = Vector.ONE;
 
     if (dir.x) flip.x *= -1;
@@ -24,7 +26,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
     if (dir.z) flip.z *= -1;
 
     const [start] = session.selection.getRange();
-    const origin = Vector.from(builder.location).floor().add(0.5);
+    const origin = Vector.from(player.location).floor().add(0.5);
 
     const transform: RegionLoadOptions = {
         offset: start.sub(origin),
@@ -39,7 +41,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
 
     yield* Jobs.run(session, 2, function* () {
         try {
-            temp = yield* copy(session, args, false);
+            temp = yield* copy(session, { a: args.a, e: args.e, m: args.m }, false);
 
             if (!temp) {
                 throw RawText.translate("commands.generic.wedit:commandFail");
@@ -50,9 +52,9 @@ registerCommand(registerInformation, function* (session, builder, args) {
             yield* history.trackRegion(record, mirrorStart, mirrorEnd);
 
             yield Jobs.nextStep("commands.wedit:paste.pasting");
-            yield* temp.load(origin, builder.dimension, transform);
+            yield* temp.load(origin, player.dimension, transform);
 
-            if (args.has("s")) {
+            if (args.s) {
                 history.trackSelection(record);
                 session.selection.mode = session.selection.mode == "extend" ? "extend" : "cuboid";
                 session.selection.set(0, mirrorStart);

@@ -1,30 +1,31 @@
 import { assertSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { PlayerUtil } from "@modules/player_util.js";
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "biomeinfo",
     permission: "worldedit.biome.info",
     description: "commands.wedit:biomeinfo.description",
     usage: [{ flag: "p" }, { flag: "t" }],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    if (args.has("p")) {
-        const result = builder.dimension.getBiome(PlayerUtil.getBlockLocation(builder));
+export const biomeinfoCommand = registerCommand(registerInformation, function* (session, args) {
+    const player = session.player;
+    const dimension = player.dimension;
+    if (args.p) {
+        const result = dimension.getBiome(PlayerUtil.getBlockLocation(player));
         return RawText.translate("commands.wedit:biomeinfo.position").with(result.id);
-    } else if (args.has("t")) {
-        const hit = PlayerUtil.traceForBlock(builder);
+    } else if (args.t) {
+        const hit = PlayerUtil.traceForBlock(player);
         if (!hit) throw "commands.wedit:jumpto.none";
-        const result = builder.dimension.getBiome(hit);
+        const result = dimension.getBiome(hit);
         return RawText.translate("commands.wedit:biomeinfo.lineofsight").with(result.id);
     } else {
         assertSelection(session);
         return yield* Jobs.run(session, 1, function* () {
             yield Jobs.nextStep("commands.wedit:biome.reading");
-            const dimension = builder.dimension;
             const biomes = new Set<string>();
             const blockCount = session.selection.getBlockCount();
             const checkChance = Math.ceil(1 / Math.min(128 / blockCount, 1));

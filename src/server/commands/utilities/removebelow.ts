@@ -1,11 +1,11 @@
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { CuboidShape } from "../../shapes/cuboid.js";
 import { getWorldHeightLimits } from "../../util.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "removebelow",
     permission: "worldedit.utility.removebelow",
     description: "commands.wedit:removebelow.description",
@@ -13,11 +13,12 @@ const registerInformation: CommandInfo = {
         { name: "size", type: "int" },
         { name: "depth", type: "int", range: [1, null], default: -1 },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const size = (args.get("size") - 1) * 2 + 1;
-    const depth: number = args.get("depth") == -1 ? Math.floor(builder.location.y) - getWorldHeightLimits(builder.dimension)[0] + 1 : args.get("depth");
+export const removebelowCommand = registerCommand(registerInformation, function* (session, args) {
+    const player = session.player;
+    const size = (args.size - 1) * 2 + 1;
+    const depth: number = args.depth == -1 ? Math.floor(player.location.y) - getWorldHeightLimits(player.dimension)[0] + 1 : args.depth;
     const origin = session
         .getPlacementPosition()
         .sub([size / 2, depth - 1, size / 2])
