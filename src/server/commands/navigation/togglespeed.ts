@@ -1,13 +1,13 @@
 import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
 const speedArg = {
     name: "multiplier",
     type: "float",
     range: [0.1, 10] as [number, number],
-};
+} as const satisfies NonNullable<CommandInfo["usage"]>[number];
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "togglespeed",
     aliases: ["ts"],
     permission: "worldedit.navigation.togglespeed",
@@ -29,12 +29,12 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function (session, _builder, args) {
+export const togglespeedCommand = registerCommand(registerInformation, function (session, args) {
     // Change the multiplier without toggling speed mode.
-    if (args.has("speed")) {
-        const speed = args.get("multiplier") as number;
+    if (Object.prototype.hasOwnProperty.call(args, "speed")) {
+        const speed = args.multiplier as number;
 
         session.speedMultiplier = speed;
 
@@ -42,14 +42,14 @@ registerCommand(registerInformation, function (session, _builder, args) {
     }
 
     // Explicitly enable speed mode.
-    if (args.has("on")) {
+    if (Object.prototype.hasOwnProperty.call(args, "on")) {
         session.speedMode = true;
 
         return RawText.translate("commands.wedit:togglespeed.enabled");
     }
 
     // Explicitly disable speed mode.
-    if (args.has("off")) {
+    if (Object.prototype.hasOwnProperty.call(args, "off")) {
         session.speedMode = false;
 
         return RawText.translate("commands.wedit:togglespeed.disabled");
@@ -64,7 +64,7 @@ registerCommand(registerInformation, function (session, _builder, args) {
     }
 
     // Apply the optional multiplier only when turning speed on.
-    const speed = args.get("multiplier") as number;
+    const speed = args.multiplier as number;
 
     if (speed !== -1) {
         session.speedMultiplier = speed;

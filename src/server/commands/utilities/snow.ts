@@ -1,16 +1,16 @@
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
+import { RawText, Vector } from "@notbeer-api";
 import { Block, Vector3 } from "@minecraft/server";
 import { getWorldHeightLimits } from "../../util.js";
 import { CylinderShape } from "../../shapes/cylinder.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "snow",
     permission: "worldedit.utility.snow",
     description: "commands.wedit:snow.description",
     usage: [{ flag: "s" }, { name: "size", type: "int", range: [1, null] }, { name: "height", type: "int", range: [1, null], default: -1 }],
-};
+});
 
 function canSnowOn(block: Block) {
     const solidTest = {
@@ -29,10 +29,10 @@ function canSnowOn(block: Block) {
     return isBlocked;
 }
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const dimension = builder.dimension;
-    const radius: number = args.get("size");
-    const height: number = args.get("height") < 0 ? 4096 : (args.get("height") - 1) * 2 + 1;
+export const snowCommand = registerCommand(registerInformation, function* (session, args) {
+    const dimension = session.player.dimension;
+    const radius: number = args.size;
+    const height: number = args.height < 0 ? 4096 : (args.height - 1) * 2 + 1;
     const origin = session.getPlacementPosition();
 
     const shape = new CylinderShape(height, radius);
@@ -96,7 +96,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
                         block.setType("ice");
                         changed++;
                     } else if (block.matches("snow_layer")) {
-                        if (args.has("s") && Math.random() < 0.4) {
+                        if (args.s && Math.random() < 0.4) {
                             let perm = block.permutation;
                             const prevHeight = perm.getState("height") as number;
                             perm = perm.withState("height", Math.min(prevHeight + 1, 7));
