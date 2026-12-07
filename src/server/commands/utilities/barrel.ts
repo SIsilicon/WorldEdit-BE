@@ -1,17 +1,17 @@
 import { BlockInventoryComponent, ItemStack } from "@minecraft/server";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "barrel",
     permission: "worldedit.utility.barrel",
     description: "commands.wedit:barrel.description",
     usage: [{ name: "strength", type: "int", range: [0, 15] }],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const strength: number = args.get("strength");
+export const barrelCommand = registerCommand(registerInformation, function* (session, args) {
+    const strength: number = args.strength;
     const location = session.getPlacementPosition();
 
     const shovelCount = Math.ceil(Math.max(strength, (27 * (strength - 1)) / 14));

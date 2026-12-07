@@ -1,5 +1,7 @@
 import { EquipmentSlot, ItemStack } from "@minecraft/server";
 import { Server } from "@notbeer-api";
+import { stackCommand } from "server/commands/region/stack.js";
+import { moveCommand } from "server/commands/region/move.js";
 
 Server.uiForms.register("$selectRegionMode", {
     title: "%worldedit.regionMode.selectOp",
@@ -61,8 +63,9 @@ Server.uiForms.register("$stackAmount", {
         },
     },
     submit: (_, player, input) => {
+        if (typeof input.$amount !== "number") throw new TypeError("Stack amount must be a number");
         player.setDynamicProperty("toolLastStackAmount", input.$amount);
-        Server.command.callCommand(player, "stack", [input.$amount.toString(), "-s"]);
+        stackCommand(player, { count: input.$amount, s: true });
     },
 });
 
@@ -78,7 +81,8 @@ Server.uiForms.register("$moveAmount", {
         },
     },
     submit: (_, player, input) => {
+        if (typeof input.$amount !== "number") throw new TypeError("Move amount must be a number");
         player.setDynamicProperty("toolLastMoveAmount", input.$amount);
-        Server.command.callCommand(player, "move", [input.$amount.toString(), "-s"]);
+        moveCommand(player, { amount: input.$amount, s: true });
     },
 });
