@@ -1,14 +1,17 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { getCommandFunc, registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { runCyl } from "./cyl.js";
+import { Cardinal } from "@modules/directions.js";
 
-const registerInformation: CommandInfo = {
+import { Pattern } from "@modules/pattern.js";
+
+const registerInformation = defineCommandInfo({
     name: "hcyl",
     permission: "worldedit.generation.cylinder",
     description: "commands.wedit:hcyl.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "r" },
-        { flag: "d", name: "direction", type: "Direction" },
+        { flag: "d", name: "direction", type: Cardinal },
         {
             subName: "_",
             args: [
@@ -25,9 +28,9 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    args.set("h", true);
-    return yield* getCommandFunc("cyl")(session, builder, args) as Generator<unknown, RawText | string>;
+export const hcylCommand = registerCommand(registerInformation, function* (session, args) {
+    const commandArgs = Object.assign(args, { h: true as const });
+    return yield* runCyl(session, commandArgs);
 });
