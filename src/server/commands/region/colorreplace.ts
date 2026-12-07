@@ -2,9 +2,9 @@ import { BlockTypes } from "@minecraft/server";
 import { assertSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { TypePatternNode } from "@modules/pattern.js";
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
 // TODO: add support for beds and banners
 
@@ -69,7 +69,7 @@ function getReplacementType(typeId: string, from: DyeColor, to: DyeColor) {
     return targetId;
 }
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "colorreplace",
     aliases: ["creplace", "cr"],
     permission: "worldedit.region.colorreplace",
@@ -84,14 +84,14 @@ const registerInformation: CommandInfo = {
             type: "string",
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const colorreplaceCommand = registerCommand(registerInformation, function* (session, args) {
     assertSelection(session);
 
-    const from = parseColor(args.get("from"));
+    const from = parseColor(args.from);
 
-    const to = parseColor(args.get("to"));
+    const to = parseColor(args.to);
 
     if (from === to) {
         return RawText.translate("commands.wedit:blocks.changed").with("0");
