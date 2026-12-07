@@ -1,16 +1,16 @@
 import { printLocation } from "../../util.js";
-import { registerCommand } from "../register_commands.js";
-import { RawText, CommandPosition, Vector, CommandInfo } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { RawText, CommandPosition, Vector } from "@notbeer-api";
 import { Vector3 } from "@minecraft/server";
 import { PlayerSession } from "server/sessions.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "pos1",
     permission: "worldedit.selection.pos",
     description: "commands.wedit:pos1.description",
     usage: [{ name: "coordinates", type: "xyz", default: new CommandPosition() }],
     aliases: ["1"],
-};
+});
 
 export function setPos1(session: PlayerSession, loc: Vector3) {
     const selection = session.selection;
@@ -26,6 +26,6 @@ export function setPos1(session: PlayerSession, loc: Vector3) {
     return "";
 }
 
-registerCommand(registerInformation, function (session, builder, args) {
-    return setPos1(session, args.get("coordinates").relativeTo(builder, true));
+export const pos1Command = registerCommand(registerInformation, function (session, args) {
+    return setPos1(session, args.coordinates.relativeTo(session.player, true));
 });

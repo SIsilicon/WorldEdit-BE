@@ -198,7 +198,7 @@ export class UIPane {
 
     addSubPane(layout: PaneLayout) {
         if (!this.pane) throw new Error("Cannot add subpane before pane is created");
-        return this.createSubPane(generateId(), layout, this.pane.createSubPane(layout)) as string;
+        return this.createSubPane(generateId(), layout, this.pane.createSubPane(layout));
     }
 
     getSubPane(id: string | number) {

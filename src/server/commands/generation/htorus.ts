@@ -1,19 +1,22 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { getCommandFunc, registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { runTorus } from "./torus.js";
+import { Cardinal } from "@modules/directions.js";
 
-const registerInformation: CommandInfo = {
+import { Pattern } from "@modules/pattern.js";
+
+const registerInformation = defineCommandInfo({
     name: "htorus",
     permission: "worldedit.generation.torus",
     description: "commands.wedit:htorus.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { name: "outerRadius", type: "float", range: [0.01, null] },
         { name: "innerRadius", type: "float", range: [0.01, null] },
-        { flag: "d", name: "direction", type: "Direction" },
+        { flag: "d", name: "direction", type: Cardinal },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    args.set("h", true);
-    return yield* getCommandFunc("torus")(session, builder, args) as Generator<unknown, RawText | string>;
+export const htorusCommand = registerCommand(registerInformation, function* (session, args) {
+    const commandArgs = Object.assign(args, { h: true as const });
+    return yield* runTorus(session, commandArgs);
 });
