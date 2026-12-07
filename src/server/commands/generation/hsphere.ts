@@ -1,14 +1,17 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { getCommandFunc, registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
+import { runSphere } from "./sphere.js";
+import { Cardinal } from "@modules/directions.js";
 
-const registerInformation: CommandInfo = {
+import { Pattern } from "@modules/pattern.js";
+
+const registerInformation = defineCommandInfo({
     name: "hsphere",
     permission: "worldedit.generation.sphere",
     description: "commands.wedit:hsphere.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "r" },
-        { flag: "d", name: "dome", type: "Direction" },
+        { flag: "d", name: "dome", type: Cardinal },
         {
             subName: "_",
             args: [{ name: "radii", type: "float", range: [0.01, null] }],
@@ -29,9 +32,9 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    args.set("h", true);
-    return yield* getCommandFunc("sphere")(session, builder, args) as Generator<unknown, RawText | string>;
+export const hsphereCommand = registerCommand(registerInformation, function* (session, args) {
+    const commandArgs = Object.assign(args, { h: true as const });
+    return yield* runSphere(session, commandArgs);
 });

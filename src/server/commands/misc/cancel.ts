@@ -1,16 +1,16 @@
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Jobs } from "@modules/jobs.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "cancel",
     permission: "worldedit.cancel",
     description: "commands.wedit:cancel.description",
     usage: [{ name: "job", type: "int", default: -1 }],
-};
+});
 
-registerCommand(registerInformation, function (session, builder, args) {
-    const index = args.get("job");
+export const cancelCommand = registerCommand(registerInformation, function (session, args) {
+    const index = args.job;
     const jobs = Jobs.getJobsForSession(session);
     if (!jobs.length) throw "commands.wedit:cancel.none.all";
     if (index < 1) {
