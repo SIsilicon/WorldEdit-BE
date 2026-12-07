@@ -2,26 +2,27 @@ import { Player } from "@minecraft/server";
 import { assertSelection } from "@modules/assert.js";
 import { Biome, BiomeChanges } from "@modules/biome_data.js";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "replacebiome",
     permission: "worldedit.biome.set",
     description: "commands.wedit:replacebiome.description",
     usage: [
-        { name: "from", type: "Biome" },
-        { name: "to", type: "Biome" },
+        { name: "from", type: Biome },
+        { name: "to", type: Biome },
     ],
-};
+});
 
 const warnedPlayers: Player[] = [];
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const replacebiomeCommand = registerCommand(registerInformation, function* (session, args) {
+    const builder = session.player;
     assertSelection(session);
 
-    const from = (args.get("from") as Biome).getId();
-    const to = (args.get("to") as Biome).getId();
+    const from = (args.from as Biome).getId();
+    const to = (args.to as Biome).getId();
     if (from === to) return RawText.translate("commands.wedit:replacebiome.changed").with(0);
 
     const biomeChanges = new BiomeChanges(builder.dimension);

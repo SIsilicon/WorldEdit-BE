@@ -1,7 +1,7 @@
-import { CommandInfo, Server } from "@notbeer-api";
+import { Server } from "@notbeer-api";
 import { copy } from "./copy.js";
 import { set } from "../region/set.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Mask } from "@modules/mask.js";
 import { Pattern } from "@modules/pattern.js";
@@ -9,13 +9,14 @@ import { RawText } from "@notbeer-api";
 import { JobFunction, Jobs } from "@modules/jobs.js";
 import { RegionBuffer } from "@modules/region_buffer.js";
 import { PlayerSession } from "server/sessions.js";
+import type { commandArguments } from "library/@types/classes/CommandBuilder.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "cut",
     permission: "worldedit.clipboard.cut",
     description: "commands.wedit:cut.description",
-    usage: [{ flag: "a" }, { flag: "e" }, { name: "fill", type: "Pattern", default: new Pattern("air") }, { flag: "m", name: "mask", type: "Mask" }],
-};
+    usage: [{ flag: "a" }, { flag: "e" }, { name: "fill", type: Pattern, default: new Pattern("air") }, { flag: "m", name: "mask", type: Mask }],
+});
 
 /**
  * Cuts a region into a buffer. When performed in a job, takes 3 steps to execute.
@@ -24,12 +25,12 @@ const registerInformation: CommandInfo = {
  * @param fill The pattern to fill after cutting the region out
  * @param toClipboard Whether the created buffer is set to the session's clipboard.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function* cut(session: PlayerSession, args: Map<string, any>, fill: Pattern = new Pattern("air"), toClipboard: boolean): Generator<JobFunction | Promise<unknown>, RegionBuffer> {
-    const usingItem = args.get("_using_item");
+type CutArgs = Omit<commandArguments<typeof registerInformation.usage>, "fill">;
+
+export function* cut(session: PlayerSession, args: CutArgs, fill: Pattern = new Pattern("air"), toClipboard: boolean): Generator<JobFunction | Promise<unknown>, RegionBuffer> {
     const dim = session.player.dimension;
-    const mask: Mask = usingItem ? session.globalMask : args.has("m") ? args.get("m-mask") : undefined;
-    const includeEntities: boolean = usingItem ? session.includeEntities : args.has("e");
+    const mask = args.m;
+    const includeEntities = args.e;
     const [start, end] = session.selection.getRange();
 
     let buffer: RegionBuffer;
@@ -50,7 +51,7 @@ export function* cut(session: PlayerSession, args: Map<string, any>, fill: Patte
     return buffer;
 }
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const cutCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
     const [start, end] = session.selection.getRange();
 
@@ -60,7 +61,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         try {
             history.trackSelection(record);
             yield* history.trackRegion(record, start, end);
-            if (!(yield* cut(session, args, args.get("fill"), true))) throw RawText.translate("commands.generic.wedit:commandFail");
+            if (!(yield* cut(session, args, args.fill, true))) throw RawText.translate("commands.generic.wedit:commandFail");
             yield* history.commit(record);
         } catch (e) {
             history.cancel(record);

@@ -1,13 +1,12 @@
-import { registerCommand } from "../register_commands.js";
-import { CommandInfo } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "clearclipboard",
     permission: "worldedit.clipboard.clear",
     description: "commands.wedit:clearclipboard.description",
-};
+});
 
-registerCommand(registerInformation, function (session) {
+export const clearclipboardCommand = registerCommand(registerInformation, function (session) {
     session.clipboard = undefined;
     return "commands.wedit:clearclipboard.explain";
 });

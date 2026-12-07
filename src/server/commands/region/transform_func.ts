@@ -2,23 +2,22 @@ import { assertCuboidSelection } from "@modules/assert.js";
 import { Pattern } from "@modules/pattern.js";
 import { RegionBuffer, RegionLoadOptions } from "@modules/region_buffer.js";
 import { Vector } from "@notbeer-api";
-import { Player } from "@minecraft/server";
 import { PlayerSession } from "../../sessions.js";
 import { set } from "./set.js";
 import { JobFunction, Jobs } from "@modules/jobs.js";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function* transformSelection(session: PlayerSession, builder: Player, args: Map<string, any>, options: RegionLoadOptions): Generator<JobFunction | Promise<unknown>> {
+export function* transformSelection(session: PlayerSession, args: { o?: true; s?: true }, options: RegionLoadOptions): Generator<JobFunction | Promise<unknown>> {
     assertCuboidSelection(session);
     const history = session.history;
     const record = history.record();
     let temp: RegionBuffer;
     try {
         const [start, end] = session.selection.getRange();
-        const dim = builder.dimension;
+        const player = session.player;
+        const dim = player.dimension;
 
         const center = Vector.from(start).add(end.add(1)).mul(0.5);
-        const origin = args.has("o") ? center : Vector.from(builder.location).floor().add(0.5);
+        const origin = args.o ? center : Vector.from(player.location).floor().add(0.5);
         options = { offset: start.sub(origin), ...options };
         options.mask = options.mask?.withContext(session);
         yield Jobs.nextStep("commands.wedit:transform.getting");
@@ -33,7 +32,7 @@ export function* transformSelection(session: PlayerSession, builder: Player, arg
         yield Jobs.nextStep("commands.wedit:transform.transforming");
         yield* temp.load(origin, dim, options);
 
-        if (args.has("s")) {
+        if (args.s) {
             history.trackSelection(record);
             session.selection.set(0, newStart);
             session.selection.set(1, newEnd);

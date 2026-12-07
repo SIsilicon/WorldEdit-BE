@@ -1,10 +1,10 @@
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertClipboard } from "@modules/assert.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
+import { RawText, Vector } from "@notbeer-api";
 import { transformSelection } from "./transform_func.js";
 import { Jobs } from "@modules/jobs.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "scale",
     permission: "worldedit.region.scale",
     description: "commands.wedit:scale.description",
@@ -32,24 +32,24 @@ const registerInformation: CommandInfo = {
             ],
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const scaleCommand = registerCommand(registerInformation, function* (session, args) {
     let scale: Vector;
-    if (args.has("_xyz")) scale = new Vector(args.get("scaleX"), args.get("scaleY"), args.get("scaleZ"));
-    else if (args.has("_xy")) scale = new Vector(args.get("scaleXZ"), args.get("scaleY"), args.get("scaleXZ"));
-    else scale = new Vector(args.get("scale"), args.get("scale"), args.get("scale"));
+    if (args._xyz) scale = new Vector(args.scaleX, args.scaleY, args.scaleZ);
+    else if (args._xy) scale = new Vector(args.scaleXZ, args.scaleY, args.scaleXZ);
+    else scale = new Vector(args.scale, args.scale, args.scale);
 
     let blockCount = 0;
-    if (args.has("w")) {
-        yield* Jobs.run(session, 4, transformSelection(session, builder, args, { scale }));
+    if (args.w) {
+        yield* Jobs.run(session, 4, transformSelection(session, args, { scale }));
         blockCount = session.selection.getBlockCount();
     } else {
         assertClipboard(session);
         const clipTrans = session.clipboardTransform;
 
         // TODO: Get -o flag working for clipboard flips again
-        // if (!args.has("o")) {
+        // if (!args.o) {
         //     if (Math.abs(dir.x)) {
         //         clipTrans.offset.x *= -1;
         //     } else if (Math.abs(dir.z)) {
