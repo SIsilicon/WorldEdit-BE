@@ -57,7 +57,7 @@ export class PlayerBuilder {
      * @example PlayerBuilder.list();
      */
     list(): Array<Player> {
-        return Array.from(world.getPlayers()) as Array<Player>;
+        return Array.from(world.getPlayers());
     }
     /**
      * Get the player's inventory container

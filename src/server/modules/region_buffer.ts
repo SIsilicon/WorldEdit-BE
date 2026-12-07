@@ -381,16 +381,16 @@ export class RegionBuffer {
                 };
 
                 if (upsideDownBit != null && openBit != null && direction != null) {
-                    const states = (this.transformMapping(mappings.trapdoorMap, `${upsideDownBit}_${openBit}_${direction}`, matrix) as string).split("_");
+                    const states = this.transformMapping(mappings.trapdoorMap, `${upsideDownBit}_${openBit}_${direction}`, matrix).split("_");
                     block = withProperties({ upside_down_bit: states[0] == "true", open_bit: states[1] == "true", direction: parseInt(states[2]) });
                 } else if (weirdoDir != null && upsideDownBit != null) {
-                    const states = (this.transformMapping(mappings.stairsMap, `${upsideDownBit}_${weirdoDir}`, matrix) as string).split("_");
+                    const states = this.transformMapping(mappings.stairsMap, `${upsideDownBit}_${weirdoDir}`, matrix).split("_");
                     block = withProperties({ upside_down_bit: states[0] == "true", weirdo_direction: parseInt(states[1]) });
                 } else if (doorHingeBit != null && direction != null) {
-                    const states = (this.transformMapping(mappings.doorMap, `${doorHingeBit}_${direction}`, matrix) as string).split("_");
+                    const states = this.transformMapping(mappings.doorMap, `${doorHingeBit}_${direction}`, matrix).split("_");
                     block = withProperties({ door_hinge_bit: states[0] == "true", direction: parseInt(states[1]) });
                 } else if (attachment != null && direction != null) {
-                    const states = (this.transformMapping(mappings.bellMap, `${attachment}_${direction}`, matrix) as string).split("_");
+                    const states = this.transformMapping(mappings.bellMap, `${attachment}_${direction}`, matrix).split("_");
                     block = withProperties({ attachment: states[0], direction: parseInt(states[1]) });
                 } else if (cardinalDir != null) {
                     const state = this.transformMapping(mappings.cardinalDirectionMap, cardinalDir, matrix);
@@ -528,7 +528,7 @@ export class RegionBuffer {
                 "-1 1": StructureMirrorAxis.Z,
                 "1 -1": StructureMirrorAxis.X,
                 "-1 -1": StructureMirrorAxis.XZ,
-            }[<string>`${mirror.x} ${mirror.z}`],
+            }[`${mirror.x} ${mirror.z}`],
             includeBlocks: options.includeBlocks ?? true,
         };
 

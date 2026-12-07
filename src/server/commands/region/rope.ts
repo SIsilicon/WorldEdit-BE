@@ -1,17 +1,17 @@
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Jobs } from "@modules/jobs.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, regionBounds, Vector, VectorSet } from "@notbeer-api";
+import { RawText, regionBounds, Vector, VectorSet } from "@notbeer-api";
 
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { plotLine, plotRope } from "./paths_func.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "rope",
     permission: "worldedit.region.rope",
     description: "commands.wedit:rope.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         {
             name: "extraLength",
             type: "float",
@@ -25,18 +25,18 @@ const registerInformation: CommandInfo = {
             default: 1,
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const ropeCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
 
     if (session.selection.mode != "cuboid") {
         throw "commands.wedit:rope.invalidType";
     }
 
-    const pattern = <Pattern>args.get("pattern");
-    const extraLength = <number>args.get("extraLength");
-    const width = <number>args.get("width");
+    const pattern = <Pattern>args.pattern;
+    const extraLength = <number>args.extraLength;
+    const width = <number>args.width;
 
     const [pos1, pos2] = session.selection.points;
 

@@ -1,8 +1,8 @@
-import { CommandInfo, RawText } from "@notbeer-api";
+import { RawText } from "@notbeer-api";
 import { EntityQueryOptions } from "@minecraft/server";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "butcher",
     permission: "worldedit.utility.butcher",
     description: "commands.wedit:butcher.description",
@@ -18,7 +18,7 @@ const registerInformation: CommandInfo = {
         { flag: "f" }, //	Also kill all friendly mobs (Applies the flags -abgnpt)
         { name: "radius", type: "int", range: [1, null], default: -1 },
     ],
-};
+});
 
 const animals = [
     "minecraft:armadillo",
@@ -44,20 +44,20 @@ const animals = [
 
 const ambientMobs = ["minecraft:bee", "minecraft:bat"];
 
-registerCommand(registerInformation, function (session, builder, args) {
-    const dimension = builder.dimension;
-    const radius: number = args.get("radius") < 0 ? undefined : args.get("radius");
+export const butcherCommand = registerCommand(registerInformation, function (session, args) {
+    const dimension = session.player.dimension;
+    const radius: number = args.radius < 0 ? undefined : args.radius;
 
-    const allFriendlies = args.has("f");
+    const allFriendlies = args.f;
     const flags = {
-        p: args.has("p") || allFriendlies,
-        n: args.has("n") || allFriendlies,
-        g: args.has("g") || allFriendlies,
-        a: args.has("a") || allFriendlies,
-        b: args.has("b") || allFriendlies,
-        t: args.has("t") || allFriendlies,
-        w: args.has("w"),
-        r: args.has("r"),
+        p: args.p || allFriendlies,
+        n: args.n || allFriendlies,
+        g: args.g || allFriendlies,
+        a: args.a || allFriendlies,
+        b: args.b || allFriendlies,
+        t: args.t || allFriendlies,
+        w: args.w,
+        r: args.r,
     };
 
     let allOff = true;
