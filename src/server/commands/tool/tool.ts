@@ -1,14 +1,15 @@
 import { Player } from "@minecraft/server";
-import { CommandInfo, Server } from "@notbeer-api";
+import { Server } from "@notbeer-api";
 import { PlayerSession } from "../../sessions.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { assertPermission } from "@modules/assert.js";
 import { Mask } from "@modules/mask.js";
 import { RawText } from "@notbeer-api";
 import { Cardinal, CardinalDirection } from "@modules/directions.js";
-import { commandSubDef } from "library/@types/classes/CommandBuilder.js";
+import { commandArguments } from "library/@types/classes/CommandBuilder.js";
+import { Pattern } from "@modules/pattern.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "tool",
     description: "commands.wedit:tool.description",
     usage: [
@@ -19,7 +20,7 @@ const registerInformation: CommandInfo = {
             description: "commands.wedit:tool.description.stacker",
             args: [
                 { name: "range", type: "int", range: [1, null], default: 1 },
-                { name: "mask", type: "Mask", default: new Mask() },
+                { name: "mask", type: Mask, default: new Mask() },
             ],
         },
         {
@@ -54,17 +55,17 @@ const registerInformation: CommandInfo = {
             permission: "worldedit.utility.fill",
             description: "commands.wedit:tool.description.fill",
             args: [
-                { name: "pattern", type: "Pattern" },
+                { name: "pattern", type: Pattern },
                 { name: "radius", type: "float" },
                 { name: "depth", type: "int", range: [1, null], default: -1 },
-                { name: "direction", type: "Direction", default: new Cardinal(CardinalDirection.Down) },
+                { name: "direction", type: Cardinal, default: new Cardinal(CardinalDirection.Down) },
             ],
         },
         {
             subName: "repl",
             permission: "worldedit.repl",
             description: "commands.wedit:tool.description.repl",
-            args: [{ name: "pattern", type: "Pattern" }],
+            args: [{ name: "pattern", type: Pattern }],
         },
         {
             subName: "cycler",
@@ -77,97 +78,108 @@ const registerInformation: CommandInfo = {
             description: "commands.wedit:tool.description.loftwand",
         },
     ],
-};
+});
 
 function heldItemName(player: Player) {
     const name = Server.player.getHeldItem(player).typeId;
     return name.replace("minecraft:", "");
 }
 
-const stack_command = (session: PlayerSession, builder: Player, args: Map<string, unknown>) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[1]).permission);
-    session.bindTool("stacker_wand", null, args.get("range"), args.get("mask"));
-    return RawText.translate("commands.wedit:tool.bind.stacker").with(heldItemName(builder));
+type ToolArgs = commandArguments<typeof registerInformation.usage>;
+
+const stack_command = (session: PlayerSession, args: ToolArgs) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[1].permission);
+    session.bindTool("stacker_wand", null, args.range, args.mask);
+    return RawText.translate("commands.wedit:tool.bind.stacker").with(heldItemName(player));
 };
 
-const extruder_command = (session: PlayerSession, builder: Player, args: Map<string, unknown>) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[1]).permission);
-    session.bindTool("extruder_wand", null, args.get("range"), args.has("d"));
-    return RawText.translate("commands.wedit:tool.bind.extruder").with(heldItemName(builder));
+const extruder_command = (session: PlayerSession, args: ToolArgs) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[1].permission);
+    session.bindTool("extruder_wand", null, args.range, args.d);
+    return RawText.translate("commands.wedit:tool.bind.extruder").with(heldItemName(player));
 };
 
-const selwand_command = (session: PlayerSession, builder: Player) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[2]).permission);
+const selwand_command = (session: PlayerSession) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[2].permission);
     session.bindTool("selection_wand", null);
-    return RawText.translate("commands.wedit:tool.bind.selwand").with(heldItemName(builder));
+    return RawText.translate("commands.wedit:tool.bind.selwand").with(heldItemName(player));
 };
 
-const navwand_command = (session: PlayerSession, builder: Player) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[3]).permission);
+const navwand_command = (session: PlayerSession) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[3].permission);
     session.bindTool("navigation_wand", null);
-    return RawText.translate("commands.wedit:tool.bind.navwand").with(heldItemName(builder));
+    return RawText.translate("commands.wedit:tool.bind.navwand").with(heldItemName(player));
 };
 
-const farwand_command = (session: PlayerSession, builder: Player) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[4]).permission);
+const farwand_command = (session: PlayerSession) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[4].permission);
     session.bindTool("far_selection_wand", null);
-    return RawText.translate("commands.wedit:tool.bind.farwand").with(heldItemName(builder));
+    return RawText.translate("commands.wedit:tool.bind.farwand").with(heldItemName(player));
 };
 
-const cmd_command = (session: PlayerSession, builder: Player, args: Map<string, unknown>) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[5]).permission);
-    session.bindTool("command_wand", null, (args.get("command") as string[]).join(" "));
-    return RawText.translate("commands.wedit:tool.bind.cmd").with(heldItemName(builder));
+const cmd_command = (session: PlayerSession, args: ToolArgs) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[5].permission);
+    session.bindTool("command_wand", null, args.command.join(" "));
+    return RawText.translate("commands.wedit:tool.bind.cmd").with(heldItemName(player));
 };
 
-const fill_command = (session: PlayerSession, builder: Player, args: Map<string, unknown>) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[6]).permission);
-    session.bindTool("fill_wand", null, args.get("pattern"), args.get("radius"), args.get("depth"), args.get("direction"));
-    return RawText.translate("commands.wedit:tool.bind.fill").with(heldItemName(builder));
+const fill_command = (session: PlayerSession, args: ToolArgs) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[6].permission);
+    session.bindTool("fill_wand", null, args.pattern, args.radius, args.depth, args.direction);
+    return RawText.translate("commands.wedit:tool.bind.fill").with(heldItemName(player));
 };
 
-const repl_command = (session: PlayerSession, builder: Player, args: Map<string, unknown>) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[7]).permission);
-    session.bindTool("replacer_wand", null, args.get("pattern"));
-    return RawText.translate("commands.wedit:tool.bind.repl").with(heldItemName(builder));
+const repl_command = (session: PlayerSession, args: ToolArgs) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[7].permission);
+    session.bindTool("replacer_wand", null, args.pattern);
+    return RawText.translate("commands.wedit:tool.bind.repl").with(heldItemName(player));
 };
 
-const cycler_command = (session: PlayerSession, builder: Player) => {
-    assertPermission(builder, (<commandSubDef>registerInformation.usage[8]).permission);
+const cycler_command = (session: PlayerSession) => {
+    const player = session.player;
+    assertPermission(player, registerInformation.usage[8].permission);
     session.bindTool("cycler_wand", null);
-    return RawText.translate("commands.wedit:tool.bind.cycler").with(heldItemName(builder));
+    return RawText.translate("commands.wedit:tool.bind.cycler").with(heldItemName(player));
 };
 
-const loftwand_command = (session: PlayerSession, builder: Player) => {
-    assertPermission(builder, "worldedit.generation.shape");
+const loftwand_command = (session: PlayerSession) => {
+    assertPermission(session.player, "worldedit.generation.shape");
 
     session.bindTool("loft_wand", "minecraft:paper");
 
     return RawText.translate("commands.wedit:tool.bind.loftwand").with("paper");
 };
 
-registerCommand(registerInformation, function (session, builder, args) {
+export const toolCommand = registerCommand(registerInformation, function (session, args) {
     let msg: RawText;
-    if (args.has("stacker")) {
-        msg = stack_command(session, builder, args);
-    } else if (args.has("extruder")) {
-        msg = extruder_command(session, builder, args);
-    } else if (args.has("selwand")) {
-        msg = selwand_command(session, builder);
-    } else if (args.has("navwand")) {
-        msg = navwand_command(session, builder);
-    } else if (args.has("farwand")) {
-        msg = farwand_command(session, builder);
-    } else if (args.has("cmd")) {
-        msg = cmd_command(session, builder, args);
-    } else if (args.has("fill")) {
-        msg = fill_command(session, builder, args);
-    } else if (args.has("repl")) {
-        msg = repl_command(session, builder, args);
-    } else if (args.has("cycler")) {
-        msg = cycler_command(session, builder);
-    } else if (args.has("loftwand")) {
-        msg = loftwand_command(session, builder);
+    if (args.stacker) {
+        msg = stack_command(session, args);
+    } else if (args.extruder) {
+        msg = extruder_command(session, args);
+    } else if (args.selwand) {
+        msg = selwand_command(session);
+    } else if (args.navwand) {
+        msg = navwand_command(session);
+    } else if (args.farwand) {
+        msg = farwand_command(session);
+    } else if (args.cmd) {
+        msg = cmd_command(session, args);
+    } else if (args.fill) {
+        msg = fill_command(session, args);
+    } else if (args.repl) {
+        msg = repl_command(session, args);
+    } else if (args.cycler) {
+        msg = cycler_command(session);
+    } else if (args.loftwand) {
+        msg = loftwand_command(session);
     } else {
         session.unbindTool(null);
         return "commands.wedit:tool.unbind";

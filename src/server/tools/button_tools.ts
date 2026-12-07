@@ -5,6 +5,13 @@ import { PlayerSession } from "../sessions.js";
 import { Tool } from "./base_tool.js";
 import { Tools } from "./tool_manager.js";
 import { CuboidShape } from "server/shapes/cuboid.js";
+import { copyCommand } from "server/commands/clipboard/copy.js";
+import { cutCommand } from "server/commands/clipboard/cut.js";
+import { pasteCommand } from "server/commands/clipboard/paste.js";
+import { undoCommand } from "server/commands/history/undo.js";
+import { redoCommand } from "server/commands/history/redo.js";
+import { rotateCommand } from "server/commands/region/rotate.js";
+import { flipCommand } from "server/commands/region/flip.js";
 
 const outlines = new WeakMap<PlayerSession, { lazyCall: (cb: () => any) => void }>();
 
@@ -12,52 +19,59 @@ interface PreviewPaste {
     tick: typeof previewPaste;
 }
 
+function clipboardArguments(session: PlayerSession): Parameters<typeof copyCommand>[1] {
+    return { a: session.includeAir ? undefined : true, e: session.includeEntities ? true : undefined, m: session.globalMask };
+}
+
 abstract class CommandButton extends Tool {
-    abstract readonly command: string | string[];
+    abstract readonly command: (player: Player, args: Record<string, never>, options?: { toActionBar?: boolean }) => unknown;
 
     use(player: Player, session: PlayerSession) {
-        if (typeof this.command == "string") {
-            Server.command.callCommand(player, this.command);
-        } else {
-            Server.command.callCommand(player, this.command[0], this.command.slice(1));
-        }
+        this.command(player, {}, { toActionBar: true });
     }
 }
 
 class CutTool extends CommandButton {
-    command = "cut";
+    command = cutCommand;
     permission = "worldedit.clipboard.cut";
+
+    use(player: Player, session: PlayerSession) {
+        this.command(player, clipboardArguments(session), { toActionBar: true });
+    }
 }
 Tools.register(CutTool, "cut", "wedit:cut_button");
 
 class CopyTool extends CommandButton {
-    command = "copy";
+    command = copyCommand;
     permission = "worldedit.clipboard.copy";
+
+    use(player: Player, session: PlayerSession) {
+        this.command(player, clipboardArguments(session), { toActionBar: true });
+    }
 }
 Tools.register(CopyTool, "copy", "wedit:copy_button");
 
 class PasteTool extends CommandButton implements PreviewPaste {
-    command = ["paste", "-s"];
+    command = pasteCommand;
     permission = "worldedit.clipboard.paste";
 
     use(player: Player, session: PlayerSession) {
-        Server.command.callCommand(player, this.command[0], this.command.slice(1) as string[]);
+        this.command(player, { s: true }, { toActionBar: true });
     }
 
     outlines = new WeakMap();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(PasteTool, "paste", "wedit:paste_button");
 
 class UndoTool extends CommandButton {
-    command = "undo";
+    command = undoCommand;
     permission = "worldedit.history.undo";
 }
 Tools.register(UndoTool, "undo", "wedit:undo_button");
 
 class RedoTool extends CommandButton {
-    command = "redo";
+    command = redoCommand;
     permission = "worldedit.history.redo";
 }
 Tools.register(RedoTool, "redo", "wedit:redo_button");
@@ -66,13 +80,10 @@ class RotateCWTool extends Tool implements PreviewPaste {
     permission = "worldedit.region.rotate";
 
     use(player: Player, session: PlayerSession) {
-        const args = ["90"];
-        if (Server.player.isSneaking(player)) args.push("-o");
-        Server.command.callCommand(player, "rotate", args);
+        rotateCommand(player, { rotate: 90, o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(RotateCWTool, "rotate_cw", "wedit:rotate_cw_button");
 
@@ -80,13 +91,10 @@ class RotateCCWTool extends Tool implements PreviewPaste {
     permission = "worldedit.region.rotate";
 
     use(player: Player, session: PlayerSession) {
-        const args = ["-90"];
-        if (Server.player.isSneaking(player)) args.push("-o");
-        Server.command.callCommand(player, "rotate", args);
+        rotateCommand(player, { rotate: -90, o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(RotateCCWTool, "rotate_ccw", "wedit:rotate_ccw_button");
 
@@ -94,13 +102,10 @@ class FlipTool extends Tool implements PreviewPaste {
     permission = "worldedit.region.flip";
 
     use(player: Player, session: PlayerSession) {
-        const args = [];
-        if (Server.player.isSneaking(player)) args.push("-o");
-        Server.command.callCommand(player, "flip", args);
+        flipCommand(player, { o: Server.player.isSneaking(player) ? true : undefined }, { toActionBar: true });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tick = <any>previewPaste;
+    tick = previewPaste;
 }
 Tools.register(FlipTool, "flip", "wedit:flip_button");
 

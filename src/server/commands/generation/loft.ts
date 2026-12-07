@@ -1,9 +1,11 @@
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, CommandPosition, RawText, Vector } from "@notbeer-api";
+import { CommandPosition, RawText, Vector } from "@notbeer-api";
 import { LoftShape } from "../../shapes/loft.js";
 import { printLocation } from "../../util.js";
-import { registerCommand } from "../register_commands.js";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { getWorldHeightLimits } from "../../util.js";
+import { Pattern } from "@modules/pattern.js";
+import type { commandArgList } from "library/@types/classes/CommandBuilder.js";
 
 const coordinateArgs = [
     {
@@ -11,23 +13,23 @@ const coordinateArgs = [
         type: "xyz",
         default: new CommandPosition(),
     },
-];
+] as const satisfies commandArgList;
 
 const setArgs = [
     { flag: "p" },
     { flag: "o" },
     { flag: "c" },
     { flag: "d" },
-    { name: "pattern", type: "Pattern" },
+    { name: "pattern", type: Pattern },
     {
         name: "count",
         type: "int",
         default: 0,
         range: [0, null],
     },
-];
+] as const satisfies commandArgList;
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "loft",
     permission: "worldedit.generation.shape",
     description: "commands.wedit:loft.description",
@@ -75,12 +77,13 @@ const registerInformation: CommandInfo = {
             subName: "c",
         },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
-    const coordinates = args.has("coordinates") ? Vector.from((args.get("coordinates") as CommandPosition).relativeTo(builder)).floor() : undefined;
+export const loftCommand = registerCommand(registerInformation, function* (session, args) {
+    const player = session.player;
+    const coordinates = args.coordinates ? Vector.from(args.coordinates.relativeTo(player)).floor() : undefined;
 
-    if (args.has("frame") || args.has("f")) {
+    if (args.frame || args.f) {
         if (!session.loft) {
             session.loft = new LoftShape([[coordinates!]]);
         } else {
@@ -90,12 +93,12 @@ registerCommand(registerInformation, function* (session, builder, args) {
         return RawText.translate("commands.wedit:loft.frame").with(printLocation(coordinates));
     }
 
-    if (args.has("remove") || args.has("r")) {
+    if (args.remove || args.r) {
         if (!session.loft) {
             throw "commands.wedit:loft.notStarted";
         }
 
-        const hasPoints = args.has("c") ? session.loft.removeClosestPoint(builder.location) : session.loft.removeLastPoint();
+        const hasPoints = args.c ? session.loft.removeClosestPoint(player.location) : session.loft.removeLastPoint();
 
         if (!hasPoints) {
             session.loft = undefined;
@@ -104,26 +107,21 @@ registerCommand(registerInformation, function* (session, builder, args) {
         return session.loft ? "commands.wedit:loft.removed" : "commands.wedit:loft.removed.last";
     }
 
-    if (args.has("set") || args.has("s")) {
+    if (args.set || args.s) {
         if (!session.loft) {
             throw "commands.wedit:loft.notStarted";
         }
 
-        if (args.get("_using_item") && session.globalPattern.empty()) {
-            throw RawText.translate("worldEdit.selectionFill.noPattern");
-        }
+        const pattern = args.pattern;
+        const countArg = args.count;
 
-        const pattern = args.get("_using_item") ? session.globalPattern : args.get("pattern");
-
-        const countArg: number = args.get("count");
-
-        const [minY] = getWorldHeightLimits(builder.dimension);
+        const [minY] = getWorldHeightLimits(player.dimension);
 
         session.loft.setGenerationOptions({
-            lowPoly: args.has("p"),
-            outlineOnly: args.has("o"),
-            close: args.has("c"),
-            drop: args.has("d"),
+            lowPoly: !!args.p,
+            outlineOnly: !!args.o,
+            close: !!args.c,
+            drop: !!args.d,
 
             count: countArg > 0 ? countArg : undefined,
 
@@ -139,7 +137,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         }
     }
 
-    if (args.has("point") || args.has("p")) {
+    if (args.point || args.p) {
         if (!session.loft) {
             session.loft = new LoftShape([[coordinates!]]);
         } else {
@@ -149,7 +147,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         return RawText.translate("commands.wedit:loft.point").with(printLocation(coordinates));
     }
 
-    if (args.has("clear") || args.has("c")) {
+    if (args.clear || args.c) {
         session.loft = undefined;
         return "commands.wedit:loft.cleared";
     }
