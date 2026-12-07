@@ -69,16 +69,15 @@ export class PlayerSession extends EventEmitter<{ gradientListUpdated: [list: st
     private static readonly CONTINUOUS_STROKES_PROPERTY = "wedit:continuousStrokes";
 
     /**
-     * Is true while a WorldEdit command is being called from an item; false otherwise.
-     * @readonly
-     */
-    public usingItem = false;
-
-    /**
      * A pattern created by the pattern picker
      * It's used by custom commands that are called from items.
      */
     public globalPattern = new Pattern();
+
+    public get nonEmptyGlobalPattern() {
+        if (this.globalPattern.empty()) throw "worldEdit.selectionFill.noPattern";
+        return this.globalPattern;
+    }
 
     /**
      * A global mask created by the mask picker and ;gmask.
