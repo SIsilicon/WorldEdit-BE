@@ -3,34 +3,34 @@ import { getSession, hasSession, PlayerSession } from "../sessions.js";
 import { print, printerr } from "../util.js";
 import { Player, system } from "@minecraft/server";
 import { UnloadedChunksError } from "@modules/assert.js";
+import type { commandArguments, commandArgList } from "library/@types/classes/CommandBuilder.js";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type commandFunc = (s: PlayerSession, p: Player, args: Map<string, any>) => Generator<unknown, RawText | string> | RawText | string;
-
-const commandList = new Map<string, [CommandInfo, commandFunc]>();
+export type commandFunc<TUsage extends commandArgList = commandArgList> = (s: PlayerSession, args: commandArguments<TUsage>) => Generator<unknown, RawText | string> | RawText | string;
 
 const sawOutsideWorldErr: Player[] = [];
 
-export function registerCommand(registerInformation: CommandInfo, callback: commandFunc) {
-    commandList.set(registerInformation.name, [registerInformation, callback]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    Server.command.register(registerInformation, (player: Player, msg: string, args: Map<string, any>) => {
+export function defineCommandInfo<const T extends CommandInfo>(info: T): T {
+    return info;
+}
+
+export function registerCommand<const TUsage extends commandArgList = []>(registerInformation: CommandInfo<TUsage>, callback: commandFunc<TUsage>) {
+    return Server.command.register(registerInformation, (player, msg, args, options) => {
         if (!hasSession(player.id)) return undefined;
-        const toActionBar = getSession(player).usingItem;
-        args.set("_using_item", getSession(player).usingItem);
+        const toActionBar = options?.toActionBar === true;
+        const commandArgs = args as commandArguments<TUsage>;
 
         const thread = new Thread();
         thread.start(
-            function* (msg, player, args) {
+            function* (msg, player) {
                 const timer = new Timer();
                 try {
                     timer.start();
                     contentLog.log(`Processing command '${msg}' for '${player.name}'`);
                     let result: string | RawText;
                     if (callback.constructor.name == "GeneratorFunction") {
-                        result = yield* callback(getSession(player), player, args) as Generator<void, RawText | string>;
+                        result = yield* callback(getSession(player), commandArgs) as Generator<void, RawText | string>;
                     } else {
-                        result = callback(getSession(player), player, args) as string | RawText;
+                        result = callback(getSession(player), commandArgs) as string | RawText;
                     }
                     const time = timer.end();
                     contentLog.log(`Time taken to execute: ${time}ms (${time / 1000.0} secs)`);
@@ -51,20 +51,15 @@ export function registerCommand(registerInformation: CommandInfo, callback: comm
                 }
             },
             msg,
-            player,
-            args
+            player
         );
 
         return thread;
     });
 }
 
-export function getCommandFunc(command: string) {
-    return commandList.get(command)[1];
-}
-
 export function getCommandInfo(command: string) {
-    return commandList.get(command)[0];
+    return Server.command.getRegistration(command);
 }
 
 system.afterEvents.scriptEventReceive.subscribe((event) => {
