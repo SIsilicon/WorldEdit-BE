@@ -1,27 +1,26 @@
 import { Vector3 } from "@minecraft/server";
 import { assertCuboidSelection } from "@modules/assert.js";
 import { Pattern } from "@modules/pattern.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText, Vector } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { Jobs } from "@modules/jobs.js";
 import { balloonPath, plotLine } from "./paths_func.js";
 import config from "config.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "line",
     permission: "worldedit.region.line",
     description: "commands.wedit:line.description",
     usage: [
-        { name: "pattern", type: "Pattern" },
+        { name: "pattern", type: Pattern },
         { flag: "t", name: "thickness", type: "int", range: [0, config.maxBrushRadius] },
     ],
-};
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const lineCommand = registerCommand(registerInformation, function* (session, args) {
     assertCuboidSelection(session);
     if (session.selection.mode != "cuboid") throw "commands.wedit:line.invalidType";
-    if (args.get("_using_item") && session.globalPattern.empty()) throw "worldEdit.selectionFill.noPattern";
-    const thickness = args.get("t-thickness") ?? 0;
+    const thickness = args.t ?? 0;
 
     let pos1: Vector3, pos2: Vector3, start: Vector, end: Vector;
     if (session.selection.mode == "cuboid") {
@@ -38,7 +37,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
         try {
             const curveSamples = yield* plotLine(Vector.from(pos1), Vector.from(pos2));
             const blocks = yield* balloonPath(curveSamples, thickness);
-            const pattern = (<Pattern>(args.get("_using_item") ? session.globalPattern : args.get("pattern"))).withContext(session, [start, end], {
+            const pattern = args.pattern.withContext(session, [start, end], {
                 strokePoints: Array.from(curveSamples),
                 gradientRadius: thickness,
             });

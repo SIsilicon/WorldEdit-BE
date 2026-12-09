@@ -4,6 +4,11 @@ import { PlayerSession } from "server/sessions";
 import { Tool } from "./base_tool";
 import { Tools } from "./tool_manager";
 import { assertCuboidSelection } from "@modules/assert";
+import { setCommand } from "server/commands/region/set.js";
+import { replaceCommand } from "server/commands/region/replace.js";
+import { wallsCommand } from "server/commands/region/walls.js";
+import { facesCommand } from "server/commands/region/faces.js";
+import { hollowCommand } from "server/commands/region/hollow.js";
 
 class SelectionFillTool extends Tool {
     permission = "worldedit.region.replace";
@@ -13,9 +18,9 @@ class SelectionFillTool extends Tool {
             Server.uiForms.show("$selectRegionMode", player);
         } else {
             if (session.globalMask.empty()) {
-                Server.command.callCommand(player, "set", ["air"]);
+                setCommand(player, { pattern: session.nonEmptyGlobalPattern }, { toActionBar: true });
             } else {
-                Server.command.callCommand(player, "replace", ["air", "air"]);
+                replaceCommand(player, { mask: session.globalMask, pattern: session.nonEmptyGlobalPattern }, { toActionBar: true });
             }
         }
     }
@@ -25,11 +30,11 @@ Tools.register(SelectionFillTool, "selection_fill", "wedit:selection_fill");
 class SelectionWallTool extends Tool {
     permission = "worldedit.region.walls";
 
-    use(player: Player) {
+    use(player: Player, session: PlayerSession) {
         if (Server.player.isSneaking(player)) {
             Server.uiForms.show("$selectRegionMode", player);
         } else {
-            Server.command.callCommand(player, "walls", ["air"]);
+            wallsCommand(player, { pattern: session.nonEmptyGlobalPattern }, { toActionBar: true });
         }
     }
 }
@@ -38,11 +43,11 @@ Tools.register(SelectionWallTool, "selection_wall", "wedit:selection_wall");
 class SelectionOutlineTool extends Tool {
     permission = "worldedit.region.faces";
 
-    use(player: Player) {
+    use(player: Player, session: PlayerSession) {
         if (Server.player.isSneaking(player)) {
             Server.uiForms.show("$selectRegionMode", player);
         } else {
-            Server.command.callCommand(player, "faces", ["air"]);
+            facesCommand(player, { pattern: session.nonEmptyGlobalPattern }, { toActionBar: true });
         }
     }
 }
@@ -55,7 +60,7 @@ class SelectionHollowTool extends Tool {
         if (Server.player.isSneaking(player)) {
             Server.uiForms.show("$selectRegionMode", player);
         } else {
-            Server.command.callCommand(player, "hollow", ["1"]);
+            hollowCommand(player, { thickness: 1 }, { toActionBar: true });
         }
     }
 }

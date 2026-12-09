@@ -1,27 +1,29 @@
 import { assertClipboard } from "@modules/assert";
 import { Jobs } from "@modules/jobs.js";
-import { CommandInfo, RawText, Vector } from "@notbeer-api";
-import { registerCommand } from "../register_commands.js";
+import { RawText } from "@notbeer-api";
+import { registerCommand, defineCommandInfo } from "../register_commands.js";
 import { RegionLoadOptions } from "@modules/region_buffer.js";
+import { Mask } from "@modules/mask.js";
 
-const registerInformation: CommandInfo = {
+const registerInformation = defineCommandInfo({
     name: "paste",
     permission: "worldedit.clipboard.paste",
     description: "commands.wedit:paste.description",
-    usage: [{ flag: "o" }, { flag: "s" }, { flag: "n" }, { flag: "m", name: "mask", type: "Mask" }],
-};
+    usage: [{ flag: "o" }, { flag: "s" }, { flag: "n" }, { flag: "m", name: "mask", type: Mask }],
+});
 
-registerCommand(registerInformation, function* (session, builder, args) {
+export const pasteCommand = registerCommand(registerInformation, function* (session, args) {
     assertClipboard(session);
 
-    const setSelection = args.has("s") || args.has("n");
-    const pasteOriginal = args.has("o");
-    const pasteContent = !args.has("n");
+    const player = session.player;
+    const setSelection = args.s || args.n;
+    const pasteOriginal = args.o;
+    const pasteContent = !args.n;
 
-    let pasteFrom = Vector.from(builder.location).floor().add(0.5);
+    let pasteFrom = session.getPlacementPosition().add(0.5);
     let transform: RegionLoadOptions = session.clipboardTransform;
     if (pasteOriginal) {
-        if (session.clipboardTransform.originalDim != builder.dimension.id || !session.clipboardTransform.originalLoc) throw "commands.wedit:paste.noOriginal";
+        if (session.clipboardTransform.originalDim != player.dimension.id || !session.clipboardTransform.originalLoc) throw "commands.wedit:paste.noOriginal";
         pasteFrom = session.clipboardTransform.originalLoc;
         transform = {};
     }
@@ -34,7 +36,7 @@ registerCommand(registerInformation, function* (session, builder, args) {
             if (pasteContent) {
                 yield* history.trackRegion(record, pasteStart, pasteEnd);
                 yield Jobs.nextStep("commands.wedit:paste.pasting");
-                yield* session.clipboard.load(pasteFrom, builder.dimension, { ...transform, mask: args.get("m-mask")?.withContext(session) });
+                yield* session.clipboard.load(pasteFrom, player.dimension, { ...transform, mask: args.m?.withContext(session) });
             }
             if (setSelection) {
                 history.trackSelection(record);
