@@ -195,7 +195,7 @@ export abstract class Shape {
         // FIXME: https://bugs.mojang.com/browse/MCPE/issues/MCPE-240572
         // Bulk pattern fills can skip blocks in newly loaded chunks.
         // Temporarily force all patterns through the per-block loading path.
-        const simplePattern = false;
+        const simplePattern = pattern.isSimple();
         const simpleMask = mask.isSimple();
         const volume = regionVolume(min, max);
         const inShapeFunc = this.customHollow ? "inShape" : "inShapeHollow";
